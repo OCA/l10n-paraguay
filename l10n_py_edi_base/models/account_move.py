@@ -926,6 +926,26 @@ class AccountMove(models.Model):
                 base_gravada = line.price_total / (1 + iva_rate / 100)
                 liquidacion_iva = line.price_total - base_gravada
 
+            # SIFEN `dPUniProSer` is the unit price with taxes included and
+            # before the line discount. Odoo stores the price tax-excluded, so
+            # gross it up with the taxes actually applied to the line.
+            unit_taxes = line.tax_ids.compute_all(
+                line.price_unit,
+                self.currency_id,
+                1.0,
+                line.product_id,
+                self.partner_id,
+            )
+            precio_unitario = unit_taxes["total_included"]
+            # Per-unit discount for SIFEN `dDescItem` (tMontoBase, minInclusive
+            # 0). Derive it from `line.discount`, not from the line total:
+            # rounding of `total_included` vs `price_total` would otherwise
+            # become a (possibly negative) discount on lines that have none.
+            if line.discount:
+                descuento = max(round(precio_unitario * line.discount / 100.0, 8), 0.0)
+            else:
+                descuento = 0.0
+
             item = {
                 "codigo": (
                     line.product_id.default_code or f"PROD-{line.product_id.id}"
@@ -949,9 +969,10 @@ class AccountMove(models.Model):
                     else ""
                 )
                 or "",
-                "unidadMedida": 77,  # UNI - Unidad
+                "unidadMedida": line.product_id.l10n_py_unit_code or 77,
                 "cantidad": line.quantity,
-                "precioUnitario": line.price_unit,
+                "precioUnitario": precio_unitario,
+                "descuento": descuento,
                 "cambio": 0,
                 "ivaTipo": iva_type,
                 "ivaBase": prop_iva,
