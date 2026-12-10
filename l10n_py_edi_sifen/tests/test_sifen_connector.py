@@ -1,5 +1,7 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 
+from ast import literal_eval
+from pathlib import Path
 from unittest.mock import patch
 
 from psycopg2 import IntegrityError
@@ -88,3 +90,13 @@ class TestSIFENConnector(TransactionCase):
         result = connector.test_connection()
         self.assertEqual(result["type"], "ir.actions.client")
         self.assertEqual(result["tag"], "display_notification")
+
+    def test_manifest_declares_sifen_pypi_package(self):
+        """PyPI name is sifen; the importable package is pysifen."""
+        manifest = literal_eval(
+            (Path(__file__).resolve().parents[1] / "__manifest__.py").read_text()
+        )
+        python_deps = manifest["external_dependencies"]["python"]
+        self.assertIn("sifen", python_deps)
+        self.assertNotIn("pysifen", python_deps)
+        import pysifen  # noqa: F401
