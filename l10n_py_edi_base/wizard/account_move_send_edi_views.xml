@@ -26,4 +26,11 @@
             </form>
         </field>
     </record>
+    <record id="action_account_move_send_edi_wizard" model="ir.actions.act_window">
+        <field name="name">Enviar a EDI</field>
+        <field name="res_model">account.move.send.edi.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="account.model_account_move" />
+    </record>
 </odoo>

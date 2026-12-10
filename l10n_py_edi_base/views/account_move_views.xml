@@ -112,9 +112,9 @@
                     invisible="l10n_py_edi_status in ['sent', 'accepted', 'processing']"
                 />
                 <button
-                    name="action_send_edi"
+                    name="%(action_account_move_send_edi_wizard)s"
                     string="Enviar a EDI"
-                    type="object"
+                    type="action"
                     class="oe_highlight"
                     invisible="l10n_py_edi_status in ['sent', 'accepted', 'processing']"
                 />
@@ -125,9 +125,9 @@
                     invisible="l10n_py_edi_status not in ['error', 'rejected']"
                 />
                 <button
-                    name="action_cancel_edi"
+                    name="%(action_l10n_py_edi_cancel_wizard)s"
                     string="Cancelar EDI"
-                    type="object"
+                    type="action"
                     invisible="not l10n_py_cdc"
                 />
                 <button
