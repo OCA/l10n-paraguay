@@ -49,7 +49,11 @@
                     >
                         <field name="l10n_py_nre_motive" />
                         <field name="l10n_py_nre_estimated_invoice_date" />
-                        <field name="l10n_py_transport_id" />
+                        <field
+                            name="l10n_py_transport_id"
+                            domain="['|', ('move_id', '=', False), ('move_id', '=', id)]"
+                            context="{'default_move_id': id}"
+                        />
                     </group>
                     <group
                         string="Transporte (Exportación)"
@@ -57,7 +61,11 @@
                         name="export_transport_section"
                     >
                         <field name="invoice_incoterm_id" />
-                        <field name="l10n_py_transport_id" />
+                        <field
+                            name="l10n_py_transport_id"
+                            domain="['|', ('move_id', '=', False), ('move_id', '=', id)]"
+                            context="{'default_move_id': id}"
+                        />
                     </group>
                     <group
                         string="Autofactura (AFE)"
