@@ -263,27 +263,32 @@ class TestAccountMove(TransactionCase):
         self.assertEqual(invoices[1].l10n_py_invoice_number, 2)
         self.assertEqual(invoices[2].l10n_py_invoice_number, 3)
 
-    def test_post_locks_timbrado(self):
-        """El número se asigna con el timbrado bloqueado, no en carrera.
+    def test_post_updates_timbrado_row(self):
+        """Assigning a number must UPDATE the timbrado, not only lock it.
 
-        `FOR NO KEY UPDATE` deja un RowShareLock sobre la tabla hasta el final
-        de la transacción: dos posts simultáneos se serializan en vez de leer
-        el mismo MAX y chocar con el unique.
+        Under REPEATABLE READ, Odoo retries SerializationFailure (concurrent
+        UPDATE) but not UniqueViolation. The UPDATE bumps xmin so a second
+        concurrent post gets a serialization failure instead of duplicating
+        the number.
         """
+        self.env.cr.execute(
+            "SELECT xmin FROM account_authorization WHERE id = %s",
+            (self.authorization.id,),
+        )
+        xmin_before = self.env.cr.fetchone()[0]
         invoice = self._create_invoice(l10n_py_authorization_id=self.authorization.id)
         invoice.action_post()
         self.env.cr.execute(
-            """
-            SELECT count(*) FROM pg_locks
-            WHERE relation = 'account_authorization'::regclass
-              AND mode = 'RowShareLock'
-            """
+            "SELECT xmin FROM account_authorization WHERE id = %s",
+            (self.authorization.id,),
         )
-        self.assertGreater(
-            self.env.cr.fetchone()[0],
-            0,
-            "El timbrado debe quedar bloqueado al asignar el número",
+        xmin_after = self.env.cr.fetchone()[0]
+        self.assertNotEqual(
+            xmin_before,
+            xmin_after,
+            "Posting must update the timbrado row so concurrent posts retry",
         )
+        self.assertEqual(invoice.l10n_py_invoice_number, 1)
 
     def test_action_post_exhausted_range(self):
         """F02: Faja agotada → UserError"""
