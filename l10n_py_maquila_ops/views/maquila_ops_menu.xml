@@ -41,6 +41,7 @@
         name="TUM Calculation"
         parent="menu_maquila_fiscal"
         action="action_maquila_tum_wizard"
+        groups="l10n_py_maquila_base.group_maquila_manager"
         sequence="10"
     />
     <menuitem
@@ -48,6 +49,7 @@
         name="Tax Credit (IVA)"
         parent="menu_maquila_fiscal"
         action="action_maquila_tax_credit_wizard"
+        groups="l10n_py_maquila_base.group_maquila_manager"
         sequence="20"
     />
 </odoo>
