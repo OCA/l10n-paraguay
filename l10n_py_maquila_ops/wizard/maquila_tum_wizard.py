@@ -58,6 +58,25 @@ class MaquilaTumWizard(models.TransientModel):
             wiz.tum_base = max(wiz.van_amount, wiz.export_invoice_amount)
             wiz.tum_amount = wiz.tum_base * wiz.tum_rate / 100
 
+    def _sum_invoices_in_wizard_currency(self, invoices):
+        """Convert each invoice total into the wizard currency (USD by default).
+
+        Summing amount_total as-is treats PYG figures as dollars and then
+        converts them again when generating the TUM entry.
+        """
+        self.ensure_one()
+        company = self.env.company
+        total = 0.0
+        for invoice in invoices:
+            date = invoice.invoice_date or self.period_end
+            total += invoice.currency_id._convert(
+                invoice.amount_total,
+                self.currency_id,
+                company,
+                date,
+            )
+        return total
+
     def action_compute(self):
         """Compute VAN and export invoice amounts for the period."""
         self.ensure_one()
@@ -71,7 +90,7 @@ class MaquilaTumWizard(models.TransientModel):
                 ("invoice_date", "<=", self.period_end),
             ]
         )
-        self.export_invoice_amount = sum(invoices.mapped("amount_total"))
+        self.export_invoice_amount = self._sum_invoices_in_wizard_currency(invoices)
         # The VAN is an input: this module has no bill of materials, so it
         # keeps the value entered by the user (l10n_py_maquila_mrp provides
         # the VAN computation wizard).
