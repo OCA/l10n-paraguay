@@ -136,9 +136,8 @@ class TestPaymentCondition(TransactionCase):
             }
         )
         self.env.user.write({"company_ids": [(4, company.id)]})
-        env = self.env(
-            context=dict(self.env.context, allowed_company_ids=company.ids)
-        )
+        env = self.env(context=dict(self.env.context, allowed_company_ids=company.ids))
+        env["account.chart.template"].try_loading("py", company, install_demo=False)
         env["res.currency.rate"].create(
             {
                 "currency_id": usd.id,

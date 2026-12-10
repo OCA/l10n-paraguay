@@ -855,7 +855,6 @@ class AccountMove(models.Model):
 
         return payment_condition
 
-
     def _l10n_py_infer_affectation(self, tax):
         """Fallback p/ impostos sem l10n_py_iva_affectation (retrocompat)."""
         if tax.amount == 0:
