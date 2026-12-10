@@ -105,7 +105,19 @@ class L10nPyLibro(models.Model):
                 vals["lote_letra"] = LOTE_LETRA_MAP.get(
                     vals.get("tipo_registro"), False
                 )
+            if vals.get("obligacion") == "956":
+                vals["month"] = 0
         return super().create(vals_list)
+
+    def write(self, vals):
+        if vals.get("obligacion") == "956":
+            vals = dict(vals, month=0)
+        return super().write(vals)
+
+    @api.onchange("obligacion")
+    def _onchange_obligacion_month(self):
+        if self.obligacion == "956":
+            self.month = 0
 
     def _default_lote_letra(self):
         tipo = self.env.context.get("default_tipo_registro")
