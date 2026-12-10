@@ -15,6 +15,7 @@ class TestResPartner(TransactionCase):
         cls.it_ci = cls.env.ref("l10n_py_base.it_ci")
         cls.it_pasaporte = cls.env.ref("l10n_py_base.it_pasaporte")
         cls.it_carnet = cls.env.ref("l10n_py_base.it_carnet_residencia")
+        cls.it_innominado = cls.env.ref("l10n_py_base.it_innominado")
 
     def test_partner_fiscal_fields_exist(self):
         """Campos fiscales l10n_py deben existir en el modelo"""
@@ -199,6 +200,28 @@ class TestResPartner(TransactionCase):
                 }
             )
             self.assertEqual(partner.l10n_py_doc_type, doc_type)
+
+    def test_innominado_maps_to_doc_type_4(self):
+        """SIFEN iTipIDRec 4 (innominado) is a first-class identification type."""
+        mapping = self.Partner._get_identification_doc_type_map()
+        self.assertEqual(mapping[self.it_innominado.id], "4")
+        partner = self.Partner.create(
+            {
+                "name": "Receptor Innominado",
+                "country_id": self.country_py.id,
+                "l10n_latam_identification_type_id": self.it_innominado.id,
+                "vat": "0",
+                "l10n_py_taxpayer_type": "2",
+            }
+        )
+        self.assertEqual(partner.l10n_py_doc_type, "4")
+        self.assertEqual(partner.l10n_py_doc_number, "0")
+
+    def test_partner_form_keeps_non_taxpayer_doc_fields(self):
+        """Doc type/number stay in the partner form so Form() does not drop them."""
+        arch = self.Partner.get_view(view_type="form")["arch"]
+        self.assertIn("l10n_py_doc_type", arch)
+        self.assertIn("l10n_py_doc_number", arch)
 
     # ============== Onchanges ==============
 
