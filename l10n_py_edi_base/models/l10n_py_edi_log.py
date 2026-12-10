@@ -48,6 +48,13 @@ class EDILog(models.Model):
         help="Documento fiscal relacionado",
     )
 
+    company_id = fields.Many2one(
+        "res.company",
+        related="document_id.company_id",
+        store=True,
+        index=True,
+    )
+
     cdc = fields.Char(string="CDC", index=True, help="Código de Control del documento")
 
     # ============== PROVEDOR EDI ==============

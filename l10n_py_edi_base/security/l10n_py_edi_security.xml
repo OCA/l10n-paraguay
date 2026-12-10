@@ -5,4 +5,33 @@
         <field name="privilege_id" ref="account.res_groups_privilege_accounting" />
         <field name="implied_ids" eval="[(4, ref('account.group_account_manager'))]" />
     </record>
+
+    <record id="rule_l10n_py_edi_connector_multi_company" model="ir.rule">
+        <field name="name">l10n_py.edi.connector multi-company</field>
+        <field name="model_id" ref="model_l10n_py_edi_connector" />
+        <field name="domain_force">
+            ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+        </field>
+    </record>
+    <record id="rule_l10n_py_edi_log_multi_company" model="ir.rule">
+        <field name="name">l10n_py.edi.log multi-company</field>
+        <field name="model_id" ref="model_l10n_py_edi_log" />
+        <field name="domain_force">
+            ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+        </field>
+    </record>
+    <record id="rule_l10n_py_number_inutilization_multi_company" model="ir.rule">
+        <field name="name">l10n_py.number.inutilization multi-company</field>
+        <field name="model_id" ref="model_l10n_py_number_inutilization" />
+        <field name="domain_force">
+            ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+        </field>
+    </record>
+    <record id="rule_l10n_py_transport_multi_company" model="ir.rule">
+        <field name="name">l10n_py.transport multi-company</field>
+        <field name="model_id" ref="model_l10n_py_transport" />
+        <field name="domain_force">
+            ['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]
+        </field>
+    </record>
 </odoo>
