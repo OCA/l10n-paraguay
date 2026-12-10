@@ -75,6 +75,29 @@ class RUCValidator:
         return int(stdnum_ruc.calc_check_digit(number))
 
     @classmethod
+    def _split_base_and_dv(cls, ruc):
+        """Return ``(base, check_digit)`` for a RUC typed with or without dash.
+
+        A hyphen (or a 9-digit compact number) means the last digit is the
+        check digit. Legal-entity numbers start with ``80`` and use an 8-digit
+        *base*; without a hyphen that whole value is the base even if the last
+        digit happens to match a check digit. Shorter numbers without a hyphen
+        are treated as already including the check digit when ``stdnum``
+        accepts them, otherwise as a base that still needs one.
+        """
+        raw = ruc or ""
+        number = stdnum_ruc.compact(raw)
+        if not number.isdigit():
+            return None, None
+        if "-" in raw or len(number) == MAX_RUC_LENGTH:
+            return number[:-1], number[-1]
+        if number.startswith("80") and len(number) == 8:
+            return number, stdnum_ruc.calc_check_digit(number)
+        if stdnum_ruc.is_valid(number):
+            return number[:-1], number[-1]
+        return number, stdnum_ruc.calc_check_digit(number)
+
+    @classmethod
     def format_ruc(cls, ruc, include_dv=True):
         """Format a RUC as ``NNNNNNNN-D``.
 
@@ -89,15 +112,9 @@ class RUCValidator:
         Returns:
             str: formatted RUC, or the original value when it is not numeric.
         """
-        number = stdnum_ruc.compact(ruc or "")
-        if not number.isdigit():
+        base, check_digit = cls._split_base_and_dv(ruc)
+        if not base:
             return ruc
-
-        if stdnum_ruc.is_valid(number):
-            base, check_digit = number[:-1], number[-1]
-        else:
-            base, check_digit = number, stdnum_ruc.calc_check_digit(number)
-
         return f"{base}-{check_digit}" if include_dv else base
 
     @classmethod
@@ -107,10 +124,8 @@ class RUCValidator:
         Numbers whose check digit does not match are returned unchanged, since
         no assumption can be made about which part is the base.
         """
-        number = stdnum_ruc.compact(ruc or "")
-        if not number.isdigit():
-            return ""
-        return number[:-1] if stdnum_ruc.is_valid(number) else number
+        base, _check_digit = cls._split_base_and_dv(ruc)
+        return base or ""
 
     @classmethod
     def get_check_digit(cls, ruc):

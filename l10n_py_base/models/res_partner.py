@@ -126,17 +126,14 @@ class ResPartner(models.Model):
                 and partner.l10n_latam_identification_type_id == ruc_type
                 and partner.vat
             ):
-                vat_clean = partner.vat.strip()
-                if "-" in vat_clean:
-                    parts = vat_clean.split("-", 1)
-                    partner.l10n_py_ruc = parts[0]
-                    partner.l10n_py_ruc_dv = parts[1]
+                formatted = RUCValidator.format_ruc(partner.vat)
+                if "-" in formatted:
+                    base, dv = formatted.split("-", 1)
+                    partner.l10n_py_ruc = base
+                    partner.l10n_py_ruc_dv = dv
                 else:
-                    ruc_num = "".join(c for c in vat_clean if c.isdigit())
-                    partner.l10n_py_ruc = ruc_num
-                    partner.l10n_py_ruc_dv = str(
-                        RUCValidator._calculate_check_digit(ruc_num)
-                    )
+                    partner.l10n_py_ruc = False
+                    partner.l10n_py_ruc_dv = False
             else:
                 partner.l10n_py_ruc = False
                 partner.l10n_py_ruc_dv = False
@@ -146,9 +143,7 @@ class ResPartner(models.Model):
         ruc_type = self.env.ref("l10n_py_base.it_ruc", raise_if_not_found=False)
         for partner in self:
             if partner.l10n_py_ruc:
-                ruc_num = partner.l10n_py_ruc.strip()
-                dv = str(RUCValidator._calculate_check_digit(ruc_num))
-                partner.vat = f"{ruc_num}-{dv}"
+                partner.vat = RUCValidator.format_ruc(partner.l10n_py_ruc)
                 if ruc_type:
                     partner.l10n_latam_identification_type_id = ruc_type
 
@@ -160,9 +155,7 @@ class ResPartner(models.Model):
         for vals in vals_list:
             # Backward compat: convert l10n_py_ruc to vat + identification type
             if vals.get("l10n_py_ruc") and not vals.get("vat"):
-                ruc_num = vals.pop("l10n_py_ruc").strip()
-                dv = str(RUCValidator._calculate_check_digit(ruc_num))
-                vals["vat"] = f"{ruc_num}-{dv}"
+                vals["vat"] = RUCValidator.format_ruc(vals.pop("l10n_py_ruc"))
                 if ruc_type:
                     vals.setdefault("l10n_latam_identification_type_id", ruc_type.id)
             self._format_vat_py(vals)
@@ -218,19 +211,11 @@ class ResPartner(models.Model):
         if not is_ruc:
             return None
 
-        vat = vals["vat"].strip()
-        if "-" in vat:
-            ruc_num = vat.split("-", 1)[0]
-        else:
-            ruc_num = "".join(c for c in vat if c.isdigit())
-
-        if ruc_num and ruc_num.isdigit() and len(ruc_num) >= 6:
-            dv = str(RUCValidator._calculate_check_digit(ruc_num))
-            formatted = f"{ruc_num}-{dv}"
-            vals["vat"] = formatted
-            return formatted
-
-        return None
+        formatted = RUCValidator.format_ruc(vals["vat"])
+        if "-" not in formatted:
+            return None
+        vals["vat"] = formatted
+        return formatted
 
     # ============== ONCHANGE METHODS ==============
 
@@ -259,15 +244,9 @@ class ResPartner(models.Model):
         """When vat changes for RUC type, auto-format with DV."""
         ruc_type = self.env.ref("l10n_py_base.it_ruc", raise_if_not_found=False)
         if ruc_type and self.l10n_latam_identification_type_id == ruc_type and self.vat:
-            vat = self.vat.strip()
-            if "-" in vat:
-                ruc_num = vat.split("-", 1)[0]
-            else:
-                ruc_num = "".join(c for c in vat if c.isdigit())
-
-            if ruc_num and ruc_num.isdigit() and len(ruc_num) >= 6:
-                dv = str(RUCValidator._calculate_check_digit(ruc_num))
-                self.vat = f"{ruc_num}-{dv}"
+            formatted = RUCValidator.format_ruc(self.vat)
+            if "-" in formatted:
+                self.vat = formatted
         elif self.vat and self.l10n_latam_identification_type_id:
             # Sync doc_number for non-RUC types
             type_map = self._get_identification_doc_type_map()

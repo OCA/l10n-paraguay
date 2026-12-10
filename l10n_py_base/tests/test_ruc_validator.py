@@ -103,6 +103,28 @@ class TestRucValidator(TransactionCase):
         """Formato RUC con DV calculado"""
         self.assertEqual(RUCValidator.format_ruc("80028061"), "80028061-0")
 
+    def test_format_ruc_without_hyphen_keeps_existing_dv(self):
+        """Digits already including the check digit are not treated as a new base."""
+        self.assertEqual(RUCValidator.format_ruc("800280610"), "80028061-0")
+        self.assertEqual(RUCValidator.format_ruc("10684603"), "1068460-3")
+
+    def test_format_ruc_legal_entity_base_without_hyphen(self):
+        """Eight digits starting with 80 are the SET legal-entity base."""
+        self.assertEqual(RUCValidator.format_ruc("80012345"), "80012345-0")
+        self.assertEqual(RUCValidator.get_ruc_number("80012345"), "80012345")
+
+    def test_format_ruc_short_base_and_hyphenated(self):
+        """Short bases need a DV; hyphenated input keeps the existing split."""
+        self.assertEqual(RUCValidator.format_ruc("2660"), "2660-3")
+        self.assertEqual(RUCValidator.format_ruc("1068460-3"), "1068460-3")
+        self.assertEqual(
+            RUCValidator.format_ruc("800280610", include_dv=False), "80028061"
+        )
+
+    def test_format_ruc_non_numeric_unchanged(self):
+        self.assertEqual(RUCValidator.format_ruc("RUC-X"), "RUC-X")
+        self.assertEqual(RUCValidator.get_ruc_number("RUC-X"), "")
+
     def test_format_ruc_excludes_dv(self):
         """Formato RUC sin DV"""
         formatted = RUCValidator.format_ruc("80028061", include_dv=False)
