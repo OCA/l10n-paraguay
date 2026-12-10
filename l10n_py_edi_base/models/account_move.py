@@ -1216,6 +1216,10 @@ class AccountMove(models.Model):
         company = self.company_id
         if not company.l10n_py_ruc:
             errors.append(self.env._("Configure el RUC de la empresa"))
+        if not company.l10n_py_economic_activity_code:
+            errors.append(
+                self.env._("Configure el código de actividad económica de la empresa")
+            )
 
         # Validar datos del cliente (F15)
         partner = self.partner_id
