@@ -714,10 +714,13 @@ class AccountMove(models.Model):
             "baseGravada10": self.l10n_py_base_10,  # F019
             "totalBaseGravada": self.l10n_py_base_total,  # F020
         }
-        if self.l10n_py_amount_total_pyg is not None:
+        # l10n_py_amount_total_pyg is 0.0 when there is no rate, so
+        # `is not None` never falls through. Use the rate (or a real PYG
+        # total) so PYG invoices send F023 = totalOperacion.
+        rate = getattr(self, "l10n_py_exchange_rate", 0) or 0
+        if rate > 0 and self.l10n_py_amount_total_pyg:
             document_data["totales"]["totalPYG"] = self.l10n_py_amount_total_pyg  # F023
         else:
-            # Fallback: use totalOperacion when currency is PYG
             document_data["totales"]["totalPYG"] = document_data["totales"][
                 "totalOperacion"
             ]
