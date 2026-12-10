@@ -212,11 +212,18 @@ class RDeBuilder:
 
     def _build_gOpeDE(self):
         tip_emi = self.data.get("tipoEmision", 1)
-        return TgCopeDe(
+        ope = TgCopeDe(
             iTipEmi=tip_emi,
             dDesTipEmi=_TIP_EMI_DESC.get(tip_emi, TdDesTipEmi.NORMAL),
             dCodSeg=self.data.get("codigoSeguridadAleatorio", "000000000"),
         )
+        observacion = (self.data.get("observacion") or "").strip()
+        if observacion:
+            for attr in ("dInfoFisc", "dInfAdic", "dInfoEmi"):
+                if hasattr(ope, attr):
+                    setattr(ope, attr, observacion)
+                    break
+        return ope
 
     def _build_gTimb(self):
         ti_de = self.data.get("tipoDocumento", 1)
