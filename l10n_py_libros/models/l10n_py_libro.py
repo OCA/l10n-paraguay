@@ -418,14 +418,14 @@ class L10nPyLibro(models.Model):
 
     # ============== SERIALIZACIÓN / ZIP ==============
 
-    def _get_file_basename(self, xxxxx):
+    def _get_file_basename(self, lote):
         self.ensure_one()
         ruc = self.company_id.l10n_py_ruc or ""
         if self.obligacion == "955":
             periodo = f"{self.month:02d}{self.year}"
         else:
             periodo = str(self.year)
-        return f"{ruc}_REG_{periodo}_{xxxxx}"
+        return f"{ruc}_REG_{periodo}_{lote}"
 
     def _get_delimiter(self):
         self.ensure_one()
@@ -458,9 +458,10 @@ class L10nPyLibro(models.Model):
             if libro.lote_manual_override and len(lines) > MAX_LINES_PER_FILE:
                 raise UserError(
                     self.env._(
-                        "XXXXX manual não suporta múltiplos sub-lotes neste "
-                        "período; limpe o override ou gere um valor por "
-                        "sub-lote manualmente depois."
+                        "El lote manual %(lote)s no admite varios sub-lotes "
+                        "en este período; quite el override o genere un "
+                        "valor por sub-lote a mano.",
+                        lote=libro.lote_manual_override,
                     )
                 )
             chunks = [
@@ -481,10 +482,10 @@ class L10nPyLibro(models.Model):
                         self.env._("Se agotó el número de sub-lotes (00-99).")
                     )
                 if libro.lote_manual_override:
-                    xxxxx = libro.lote_manual_override
+                    lote = libro.lote_manual_override
                 else:
-                    xxxxx = "{}{:02d}{:02d}".format(libro.lote_letra or "X", seq, idx)
-                basename = libro._get_file_basename(xxxxx)
+                    lote = "{}{:02d}{:02d}".format(libro.lote_letra or "X", seq, idx)
+                basename = libro._get_file_basename(lote)
                 filename = f"{basename}.{ext}"
                 content = libro._serialize_chunk(chunk)
                 buf = io.BytesIO()
