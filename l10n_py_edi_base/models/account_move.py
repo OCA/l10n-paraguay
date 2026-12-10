@@ -1157,50 +1157,6 @@ class AccountMove(models.Model):
 
         return errors
 
-    def _validate_nre_data(self, docs):
-        """Validaciones específicas de la Nota de Remisión (code=7)."""
-        errors = []
-        if not self.l10n_py_nre_motive:
-            errors.append(self.env._("Nota de Remisión: el motivo es obligatorio."))
-        # Motivo "1" (traslado por venta) sin doc asociado → requer data estimada
-        if self.l10n_py_nre_motive == "1" and not docs:
-            if not self.l10n_py_nre_estimated_invoice_date:
-                errors.append(
-                    self.env._(
-                        "NRE traslado por venta sin documento "
-                        "asociado: debe indicar fecha estimada "
-                        "de facturación."
-                    )
-                )
-        # Data estimada no puede exceder el mes de emisión
-        if self.l10n_py_nre_estimated_invoice_date and self.invoice_date:
-            est_date = self.l10n_py_nre_estimated_invoice_date
-            inv_date = self.invoice_date
-            # La fecha estimada no debe superar el mes siguiente
-            if est_date.month > inv_date.month + 1 or (
-                est_date.year > inv_date.year
-                and not (inv_date.month == 12 and est_date.month == 1)
-            ):
-                errors.append(
-                    self.env._(
-                        "La fecha estimada de facturación no puede "
-                        "exceder el mes siguiente al de emisión."
-                    )
-                )
-        # Motivo "5" (entre locales) → RUC receptor = RUC emissor
-        if self.l10n_py_nre_motive == "5":
-            partner_ruc = self.partner_id.l10n_py_ruc or ""
-            company_ruc = self.company_id.l10n_py_ruc or ""
-            if partner_ruc != company_ruc:
-                errors.append(
-                    self.env._(
-                        "Traslado entre locales: el RUC del "
-                        "receptor debe coincidir con el del emisor."
-                    )
-                )
-
-        return errors
-
     def _validate_export_data(self):
         """Validaciones de exportación exigidas en la práctica por la SET."""
         errors = []
