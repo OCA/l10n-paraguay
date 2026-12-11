@@ -6,6 +6,7 @@ from . import maquila_export
 from . import maquila_guarantee
 from . import maquila_program
 from . import account_move
+from . import account_fiscal_position
 from . import account_payment
 from . import purchase_order
 from . import sale_order
