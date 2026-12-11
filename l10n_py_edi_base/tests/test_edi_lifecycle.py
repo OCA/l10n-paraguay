@@ -220,6 +220,38 @@ class TestEDILifecycle(TransactionCase):
                 }
             )
 
+    def test_inutilize_payload_from_authorization(self):
+        """F11: payload uses establishment, expedition point and latam type."""
+        inut = self.env["l10n_py.number.inutilization"].create(
+            {
+                "authorization_id": self.authorization.id,
+                "number_from": 9980,
+                "number_to": 9981,
+                "motive": "Test payload",
+            }
+        )
+        data = inut._prepare_inutilization_data()
+        self.assertEqual(data["establecimiento"], "001")
+        self.assertEqual(data["punto"], "001")
+        self.assertEqual(data["tipoDocumento"], 1)
+        self.assertEqual(data["numeroDesde"], "0009980")
+        self.assertEqual(data["numeroHasta"], "0009981")
+
+    def test_inutilize_rejected_invoice_not_blocking(self):
+        """Rejected DEs do not occupy the number for inutilization."""
+        move = self._create_and_post_invoice()
+        move.l10n_py_edi_status = "rejected"
+        used_number = move.l10n_py_invoice_number
+        inut = self.env["l10n_py.number.inutilization"].create(
+            {
+                "authorization_id": self.authorization.id,
+                "number_from": used_number,
+                "number_to": used_number,
+                "motive": "Número rechazado reutilizable",
+            }
+        )
+        self.assertEqual(inut.state, "draft")
+
     def test_inutilize_reversed_range(self):
         """F11: Rango invertido → error"""
         with self.assertRaises(ValidationError):

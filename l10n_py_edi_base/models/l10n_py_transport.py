@@ -39,6 +39,7 @@ class Transport(models.Model):
             ("2", "Receptor de la Factura Electrónica"),
             ("3", "Tercero"),
             ("4", "Agente intermediario del transporte"),
+            ("5", "Propios medios del destinatario"),
         ],
         string="Responsable del Flete (E905)",
     )
@@ -121,11 +122,42 @@ class Transport(models.Model):
         string="DV del Transportista (E943)",
         size=1,
     )
+    transporter_fiscal_address = fields.Char(
+        string="Domicilio Fiscal del Transportista (E944)",
+    )
+    transporter_doc_type = fields.Selection(
+        [
+            ("1", "Cédula paraguaya"),
+            ("2", "Pasaporte"),
+            ("3", "Cédula extranjera"),
+            ("4", "Carnet de residencia"),
+        ],
+        string="Tipo Doc. Transportista No Contribuyente (E946)",
+    )
+    transporter_doc_number = fields.Char(
+        string="Nº Doc. Transportista No Contribuyente (E947)",
+    )
     driver_doc_number = fields.Char(
         string="Doc. del Chofer (E950)",
     )
     driver_name = fields.Char(
         string="Nombre del Chofer (E951)",
+    )
+    driver_address = fields.Char(
+        string="Dirección del Chofer (E952)",
+    )
+    agent_name = fields.Char(
+        string="Agente / Intermediario (E954)",
+    )
+    agent_ruc = fields.Char(
+        string="RUC del Agente (E955)",
+    )
+    agent_dv = fields.Char(
+        string="DV del Agente (E956)",
+        size=1,
+    )
+    import_dispatch_number = fields.Char(
+        string="Nº Despacho de Importación (E980)",
     )
 
     # Related vehicles and deliveries
