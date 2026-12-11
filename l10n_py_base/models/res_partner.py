@@ -98,6 +98,14 @@ class ResPartner(models.Model):
         help="Código de la ciudad según SET",
     )
 
+    l10n_py_district_code = fields.Integer(
+        string="Código Distrito SET",
+        related="city_id.l10n_py_district_code",
+        store=True,
+        readonly=True,
+        help="Código del distrito según el catálogo SIFEN (cDisRec).",
+    )
+
     # ============== CAMPOS BARRIO ==============
 
     l10n_py_neighborhood_id = fields.Many2one(
