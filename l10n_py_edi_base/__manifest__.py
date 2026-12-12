@@ -54,6 +54,7 @@
         "demo/l10n_py_associated_document_demo.xml",
         "demo/l10n_py_number_inutilization_demo.xml",
     ],
+    "post_init_hook": "post_init_hook",
     "installable": True,
     "application": False,
     "auto_install": False,
