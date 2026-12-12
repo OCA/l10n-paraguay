@@ -27,11 +27,13 @@ from pysifen.de.bindings.de_v150.de_types_v150 import (
     TdDesTipDocAso,
     TdDesTipEmi,
     TdDesTtrans,
+    TdDtipDoc,
     TiModTrans,
     TiRespEmiNr,
     TiRespFlete,
     TiTimp,
     TiTiPago,
+    TiTipDocAso,
     TiTtrans,
 )
 from pysifen.de.bindings.de_v150.de_v150 import (
@@ -47,6 +49,7 @@ from pysifen.de.bindings.de_v150.de_v150 import (
     TgCamIva,
     TgCamNcde,
     TgCamNre,
+    TgCamTrans,
     TgCopeDe,
     TgCuotas,
     TgDaGoc,
@@ -117,6 +120,14 @@ _AFEC_IVA_DESC = {
 _TIP_DOC_ASO_DESC = {
     1: TdDesTipDocAso.ELECTR_NICO,
     2: TdDesTipDocAso.IMPRESO,
+    3: getattr(TdDesTipDocAso, "CONSTANCIA_ELECTR_NICA", TdDesTipDocAso.ELECTR_NICO),
+}
+
+_TIP_ID_TRANS_DESC = {
+    1: TdDtipDoc.C_DULA_PARAGUAYA,
+    2: TdDtipDoc.PASAPORTE,
+    3: TdDtipDoc.C_DULA_EXTRANJERA,
+    4: TdDtipDoc.CARNET_DE_RESIDENCIA,
 }
 
 _CURRENCY_MAP = {m.value: m for m in CMondT}
@@ -450,22 +461,59 @@ class RDeBuilder:
             dDesCiuProv=str(afe_data.get("ciudadProvision", 1)),
         )
 
+    def _build_gCamTrans(self, transportista):
+        """Build gCamTrans (carrier, driver, agent) from the EDI payload."""
+        nature = str(transportista.get("naturaleza") or "1")
+        cam = TgCamTrans(
+            iNatTrans=nature,
+            dNomTrans=transportista.get("nombre") or "",
+            dNumIDChof=transportista.get("choferDocumento") or "",
+            dNomChof=transportista.get("choferNombre") or "",
+            dDomFisc=transportista.get("domicilioFiscal") or "",
+            dDirChof=transportista.get("choferDireccion") or "",
+        )
+        if transportista.get("ruc"):
+            cam.dRucTrans = transportista["ruc"]
+        if transportista.get("dv"):
+            cam.dDVTrans = str(transportista["dv"])
+        tip_id = transportista.get("tipoDocumento")
+        if tip_id:
+            cam.iTipIDTrans = str(tip_id)
+            cam.dDTipIDTrans = _TIP_ID_TRANS_DESC.get(int(tip_id))
+        if transportista.get("numeroDocumento"):
+            cam.dNumIDTrans = transportista["numeroDocumento"]
+        agent = transportista.get("agente") or {}
+        if agent.get("nombre"):
+            cam.dNombAg = agent["nombre"]
+        if agent.get("ruc"):
+            cam.dRucAg = agent["ruc"]
+        if agent.get("dv"):
+            cam.dDVAg = str(agent["dv"])
+        if agent.get("direccion"):
+            cam.dDirAge = agent["direccion"]
+        return cam
+
     def _build_gTransp(self, transp_data):
         mod_trans = transp_data.get("modalidad", 1)
+        resp_flete = transp_data.get("responsableFlete") or 1
         transp = TgTransp(
             iModTrans=TiModTrans(mod_trans),
             dDesModTrans=_MOD_TRANS_DESC.get(mod_trans, TdDesModTrans.TERRESTRE),
+            iRespFlete=TiRespFlete(resp_flete),
         )
         tip_trans = transp_data.get("tipo")
         if tip_trans:
             transp.iTipTrans = TiTtrans(tip_trans)
             transp.dDesTipTrans = _TIP_TRANS_DESC.get(tip_trans, TdDesTtrans.PROPIO)
-        resp_flete = transp_data.get("responsableFlete")
-        if resp_flete:
-            transp.iRespFlete = TiRespFlete(resp_flete)
         cond_neg = transp_data.get("condicionNegociacion")
         if cond_neg:
             transp.cCondNeg = TcCondNeg(cond_neg)
+        if transp_data.get("numeroManifiesto"):
+            transp.dNuManif = transp_data["numeroManifiesto"]
+        if transp_data.get("numeroDespachoImportacion"):
+            transp.dNuDespImp = transp_data["numeroDespachoImportacion"]
+        if transp_data.get("transportista"):
+            transp.gCamTrans = self._build_gCamTrans(transp_data["transportista"])
         return transp
 
     def _build_gCamItems(self):
@@ -548,8 +596,12 @@ class RDeBuilder:
         result = []
         for doc in docs:
             tip_doc_aso = doc.get("tipoAsociacion", 1)
+            try:
+                tip_enum = TiTipDocAso(tip_doc_aso)
+            except ValueError:
+                tip_enum = TiTipDocAso.VALUE_1
             cam_asoc = TgCamDeasoc(
-                iTipDocAso=tip_doc_aso,
+                iTipDocAso=tip_enum,
                 dDesTipDocAso=_TIP_DOC_ASO_DESC.get(
                     tip_doc_aso, TdDesTipDocAso.ELECTR_NICO
                 ),
