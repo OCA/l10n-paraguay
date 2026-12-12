@@ -1676,3 +1676,21 @@ class AccountMove(models.Model):
                     doc.name,
                     str(e),
                 )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        records._l10n_py_link_transport()
+        return records
+
+    def write(self, vals):
+        res = super().write(vals)
+        if "l10n_py_transport_id" in vals:
+            self._l10n_py_link_transport()
+        return res
+
+    def _l10n_py_link_transport(self):
+        for move in self:
+            transport = move.l10n_py_transport_id
+            if transport and not transport.move_id:
+                transport.move_id = move.id
