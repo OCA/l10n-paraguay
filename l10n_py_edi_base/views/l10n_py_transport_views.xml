@@ -31,8 +31,22 @@
                             <field name="transporter_name" />
                             <field name="transporter_ruc" />
                             <field name="transporter_dv" />
+                            <field name="transporter_fiscal_address" />
+                            <field
+                                name="transporter_doc_type"
+                                invisible="transporter_nature != '2'"
+                            />
+                            <field
+                                name="transporter_doc_number"
+                                invisible="transporter_nature != '2'"
+                            />
                             <field name="driver_doc_number" />
                             <field name="driver_name" />
+                            <field name="driver_address" />
+                            <field name="agent_name" />
+                            <field name="agent_ruc" />
+                            <field name="agent_dv" />
+                            <field name="import_dispatch_number" />
                         </group>
                     </group>
                     <notebook>

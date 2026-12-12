@@ -966,6 +966,32 @@ class AccountMove(models.Model):
 
         return items
 
+    def _prepare_transporter_payload(self, transport):
+        """Build gCamTrans fields for the EDI connector."""
+        transporter = {
+            "naturaleza": transport.transporter_nature or "1",
+            "nombre": transport.transporter_name,
+            "ruc": transport.transporter_ruc or "",
+            "dv": transport.transporter_dv or "",
+            "choferDocumento": transport.driver_doc_number or "",
+            "choferNombre": transport.driver_name or "",
+        }
+        if transport.transporter_fiscal_address:
+            transporter["domicilioFiscal"] = transport.transporter_fiscal_address
+        if transport.transporter_doc_type:
+            transporter["tipoDocumento"] = int(transport.transporter_doc_type)
+        if transport.transporter_doc_number:
+            transporter["numeroDocumento"] = transport.transporter_doc_number
+        if transport.driver_address:
+            transporter["choferDireccion"] = transport.driver_address
+        if transport.agent_name:
+            transporter["agente"] = {
+                "nombre": transport.agent_name,
+                "ruc": transport.agent_ruc or "",
+                "dv": transport.agent_dv or "",
+            }
+        return transporter
+
     def _prepare_transport_data(self):
         """Preparar datos de transporte (Grupo G SIFEN)."""
         t = self.l10n_py_transport_id
@@ -995,16 +1021,10 @@ class AccountMove(models.Model):
                 "ciudad": t.departure_city or 0,
             }
 
-        # Transporter
         if t.transporter_name:
-            data["transportista"] = {
-                "naturaleza": t.transporter_nature or "1",
-                "nombre": t.transporter_name,
-                "ruc": t.transporter_ruc or "",
-                "dv": t.transporter_dv or "",
-                "choferDocumento": t.driver_doc_number or "",
-                "choferNombre": t.driver_name or "",
-            }
+            data["transportista"] = self._prepare_transporter_payload(t)
+        if t.import_dispatch_number:
+            data["numeroDespachoImportacion"] = t.import_dispatch_number
 
         # Vehicles
         if t.vehicle_ids:
