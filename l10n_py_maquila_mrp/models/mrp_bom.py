@@ -81,10 +81,9 @@ class MrpBomLine(models.Model):
                 1 - bom_line.loss_percentage / 100
             )
 
-    @api.onchange("product_qty")
+    @api.onchange("product_qty", "loss_percentage")
     def _onchange_product_qty(self):
-        for bom_line in self:
-            bom_line.product_qty_net = bom_line.product_qty
+        self.set_product_qty_net()
 
     l10n_py_origin_type = fields.Selection(
         [

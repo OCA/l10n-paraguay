@@ -320,6 +320,13 @@ class TestMaquilaMrp(TransactionCase):
         with self.assertRaises(UserError):
             line.set_product_qty_gross()
 
+    def test_onchange_product_qty_applies_loss(self):
+        line = self.bom.bom_line_ids[0]
+        line.loss_percentage = 25
+        line.product_qty = 2
+        line._onchange_product_qty()
+        self.assertEqual(line.product_qty_net, 1.5)
+
     def test_production_program_editable_without_bom(self):
         loose = self.env["product.product"].create(
             {"name": "MRP Loose", "is_storable": True, "categ_id": self.categ.id}
