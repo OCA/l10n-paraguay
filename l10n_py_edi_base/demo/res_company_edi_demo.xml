@@ -4,6 +4,7 @@
     <record id="base.main_company" model="res.company">
         <field name="l10n_py_ruc">80009401</field>
         <field name="l10n_py_trade_name">Empresa Demo PY</field>
+        <field name="l10n_py_economic_activity_code">46900</field>
         <field name="l10n_py_economic_activity">Comercio al por mayor</field>
     </record>
 </odoo>
