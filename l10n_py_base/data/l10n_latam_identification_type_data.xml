@@ -30,4 +30,11 @@
         <field name="country_id" ref="base.py" />
         <field name="sequence">40</field>
     </record>
+
+    <record id="it_innominado" model="l10n_latam.identification.type">
+        <field name="name">Innominado</field>
+        <field name="description">Receptor innominado (SIFEN iTipIDRec 4)</field>
+        <field name="country_id" ref="base.py" />
+        <field name="sequence">50</field>
+    </record>
 </odoo>
