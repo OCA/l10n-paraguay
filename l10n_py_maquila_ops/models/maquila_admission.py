@@ -138,11 +138,14 @@ class MaquilaAdmission(models.Model):
         "date_admission",
         "date_arrival",
         "program_id.benefit_expiry",
+        "date_extended",
     )
     def _compute_date_deadline(self):
         for rec in self:
             deadline = False
-            if rec.good_type == "container_box":
+            if rec.date_extended:
+                deadline = rec.date_extended
+            elif rec.good_type == "container_box":
                 if rec.date_arrival:
                     deadline = rec.date_arrival + relativedelta(months=12)
             elif rec.good_type == "capital_good":
@@ -230,6 +233,20 @@ class MaquilaAdmission(models.Model):
             if not rec.date_deadline:
                 raise UserError(self.env._("The admission has no deadline to extend."))
             rec.date_extended = rec.date_deadline + relativedelta(months=12)
+
+    @api.model
+    def _cron_expire_admissions(self):
+        """Mark admitted goods as expired once the legal deadline has passed."""
+        today = fields.Date.context_today(self)
+        expired = self.search(
+            [
+                ("state", "in", ("admitted", "in_production")),
+                ("date_deadline", "!=", False),
+                ("date_deadline", "<", today),
+            ]
+        )
+        expired.write({"state": "expired"})
+        return expired
 
     def action_in_production(self):
         self.write({"state": "in_production"})
