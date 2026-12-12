@@ -229,9 +229,18 @@ class AccountMove(models.Model):
             ("1", "Traslado por venta"),
             ("2", "Traslado por consignación"),
             ("3", "Traslado por exportación"),
-            ("4", "Traslado por importación"),
-            ("5", "Traslado entre locales"),
-            ("6", "Otros"),
+            ("4", "Traslado por compra"),
+            ("5", "Traslado por importación"),
+            ("6", "Traslado por devolución"),
+            ("7", "Traslado entre locales"),
+            ("8", "Traslado por transformación"),
+            ("9", "Traslado por reparación"),
+            ("10", "Traslado por emisor móvil"),
+            ("11", "Traslado por exhibición"),
+            ("12", "Traslado por ferias"),
+            ("13", "Traslado por encomienda"),
+            ("14", "Traslado por decomiso"),
+            ("99", "Otro"),
         ],
         string="Motivo de Remisión (E501)",
     )
@@ -1123,8 +1132,8 @@ class AccountMove(models.Model):
                         "exceder el mes siguiente al de emisión."
                     )
                 )
-        # Motivo "5" (entre locales) → RUC receptor = RUC emissor
-        if self.l10n_py_nre_motive == "5":
+        # Motivo "7" (entre locales) → RUC receptor = RUC emissor
+        if self.l10n_py_nre_motive == "7":
             partner_ruc = self.partner_id.l10n_py_ruc or ""
             company_ruc = self.company_id.l10n_py_ruc or ""
             if partner_ruc != company_ruc:
