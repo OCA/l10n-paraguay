@@ -85,6 +85,13 @@ class TestLibroSerializer(LibroCommonCase):
             libro_956._get_file_basename("E0000").startswith("80009401_REG_2026_")
         )
 
+    def test_956_forces_month_zero(self):
+        """Annual 956 books ignore the default calendar month on the form."""
+        libro = self._create_libro("egresos", obligacion="956", year=2026)
+        self.assertEqual(libro.month, 0)
+        libro.write({"obligacion": "956", "month": 6})
+        self.assertEqual(libro.month, 0)
+
     def test_separador_csv_e_delimitador_txt(self):
         libro_coma = self._create_libro("egresos", separador="coma")
         self._bulk_create_egresos_lines(libro_coma, 1)
