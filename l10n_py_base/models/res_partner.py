@@ -169,23 +169,59 @@ class ResPartner(models.Model):
         return super().create(vals_list)
 
     def write(self, values):
-        if any(
-            f in values
-            for f in ["vat", "l10n_latam_identification_type_id", "country_id"]
+        if not any(
+            field in values
+            for field in (
+                "vat",
+                "l10n_latam_identification_type_id",
+                "country_id",
+            )
         ):
-            for record in self:
-                vat_values = {
-                    "vat": values.get("vat", record.vat),
-                    "l10n_latam_identification_type_id": values.get(
-                        "l10n_latam_identification_type_id",
-                        record.l10n_latam_identification_type_id.id,
-                    ),
-                    "country_id": values.get("country_id", record.country_id.id),
+            return super().write(values)
+
+        country_py = self.env.ref("base.py")
+        ruc_type = self.env.ref("l10n_py_base.it_ruc", raise_if_not_found=False)
+
+        if "vat" in values:
+            if "country_id" in values:
+                country_id = values["country_id"]
+            else:
+                countries = self.mapped("country_id")
+                country_id = countries.id if len(countries) == 1 else False
+            if "l10n_latam_identification_type_id" in values:
+                id_type = values["l10n_latam_identification_type_id"]
+            else:
+                types = self.mapped("l10n_latam_identification_type_id")
+                id_type = types.id if len(types) == 1 else False
+            formatted = self._format_vat_py(
+                {
+                    "vat": values["vat"],
+                    "l10n_latam_identification_type_id": id_type,
+                    "country_id": country_id,
                 }
-                formatted = self._format_vat_py(vat_values)
-                if formatted:
-                    values["vat"] = formatted
-        return super().write(values)
+            )
+            if formatted:
+                values["vat"] = formatted
+            return super().write(values)
+
+        res = super().write(values)
+        reformat = values.get("country_id") == country_py.id or (
+            ruc_type and values.get("l10n_latam_identification_type_id") == ruc_type.id
+        )
+        if reformat:
+            for record in self:
+                formatted = self._format_vat_py(
+                    {
+                        "vat": record.vat,
+                        "l10n_latam_identification_type_id": (
+                            record.l10n_latam_identification_type_id.id
+                        ),
+                        "country_id": record.country_id.id,
+                    }
+                )
+                if formatted and formatted != record.vat:
+                    super(ResPartner, record).write({"vat": formatted})
+        return res
 
     @api.model
     def format_vat_py(self, vat):
