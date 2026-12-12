@@ -78,7 +78,12 @@ class SaleOrder(models.Model):
             # Art. 18 caps domestic sales only for the "pura" modality.
             if not (program and py_country and program.maquila_type == "pura"):
                 continue
-            if order.partner_id.country_id != py_country:
+            # Missing country is treated as domestic: otherwise the Art. 18
+            # cap is skipped by an incomplete partner record.
+            if (
+                order.partner_id.country_id
+                and order.partner_id.country_id != py_country
+            ):
                 continue
             order_sudo = order.sudo()
             if order_sudo.l10n_py_maquila_cap_override:
