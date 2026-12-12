@@ -222,3 +222,15 @@ class TestRDeBuilder(TransactionCase):
         self.assertIn("80012345", xml)
         self.assertIn("PROD-001", xml)
         self.assertIn("Producto Test", xml)
+
+    def test_build_serializes_observacion(self):
+        """Maquila legend in observacion must reach the DE (gOpeDE)."""
+        data = self._get_sample_invoice_data()
+        data["observacion"] = "Producto Maquila - Ley 7547/2025 - RES-1"
+        ope = self._build(invoice=data).DE.gOpeDE
+        value = (
+            getattr(ope, "dInfoFisc", None)
+            or getattr(ope, "dInfAdic", None)
+            or getattr(ope, "dInfoEmi", None)
+        )
+        self.assertEqual(value, data["observacion"])
