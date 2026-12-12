@@ -1431,31 +1431,39 @@ class AccountMove(models.Model):
         self.ensure_one()
 
         result = response.get("result", {})
+        lote_id = result.get("loteId") or result.get("trackingId")
+        edi_status = result.get("edi_status")
+        de_list = result.get("deList") or []
+        de_data = de_list[0] if de_list else {}
+        if de_data and not edi_status:
+            edi_status = "accepted"
 
-        # Guardar CDC y otros datos
-        if result.get("deList"):
-            de_data = result["deList"][0]
-            self.write(
-                {
-                    "l10n_py_cdc": de_data.get("cdc"),
-                    "l10n_py_qr_string": de_data.get("qr"),
-                    "l10n_py_edi_status": "accepted",
-                    "l10n_py_edi_batch_id": result.get("loteId"),
-                    "l10n_py_edi_message": ("Documento aceptado exitosamente"),
-                }
-            )
+        vals = {}
+        if lote_id:
+            vals["l10n_py_edi_batch_id"] = lote_id
+        if de_data.get("cdc"):
+            vals["l10n_py_cdc"] = de_data["cdc"]
+        if de_data.get("qr"):
+            vals["l10n_py_qr_string"] = de_data["qr"]
+        if edi_status in ("accepted", "processing", "rejected"):
+            vals["l10n_py_edi_status"] = edi_status
+            if edi_status == "accepted":
+                vals["l10n_py_edi_message"] = "Documento aceptado exitosamente"
+            elif result.get("error"):
+                vals["l10n_py_edi_message"] = result["error"]
+            elif edi_status == "processing":
+                vals["l10n_py_edi_message"] = "Documento en procesamiento"
+        if vals:
+            self.write(vals)
 
-            # Generar la imagen del QR a partir del enlace dCarQR
+        if de_data.get("qr"):
             self._l10n_py_generate_qr_image()
+        if de_data.get("xml"):
+            import base64 as b64
 
-            # Guardar XML si viene
-            if de_data.get("xml"):
-                import base64 as b64
-
-                self.l10n_py_edi_xml = b64.b64encode(de_data["xml"].encode("utf-8"))
-                self.l10n_py_edi_xml_filename = f"{self.l10n_py_cdc}.xml"
-
-            # Auto-generar KuDE al aceptar
+            self.l10n_py_edi_xml = b64.b64encode(de_data["xml"].encode("utf-8"))
+            self.l10n_py_edi_xml_filename = f"{self.l10n_py_cdc}.xml"
+        if edi_status == "accepted":
             try:
                 self._generate_kude()
             except Exception as e:
