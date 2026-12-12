@@ -12,6 +12,22 @@ from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
+# `res.partner.l10n_py_doc_type` keys are internal to the module. SIFEN
+# `iTipIDRec` uses its own codes: 3 is Cédula extranjera and 4 is Carnet de
+# residencia, so the carnet cannot be sent as 3 and the innominado as 4.
+_SIFEN_DOC_TYPE = {"1": 1, "2": 2, "3": 4, "4": 5}
+_SIFEN_DOC_TYPE_DESC = {
+    1: "Cédula paraguaya",
+    2: "Pasaporte",
+    3: "Cédula extranjera",
+    4: "Carnet de residencia",
+    5: "Innominado",
+    6: "Tarjeta Diplomática de exoneración fiscal",
+    9: "Otro",
+}
+_INNOMINADO_DOC_TYPE = "4"
+_NOMINACION_THRESHOLD = 7000000
+
 
 class AccountMove(models.Model):
     _inherit = "account.move"
@@ -755,6 +771,11 @@ class AccountMove(models.Model):
         else:
             ti_ope = "1"  # B2B
 
+        innominado = partner.l10n_py_doc_type == _INNOMINADO_DOC_TYPE
+        receiver_name = (partner.name or "").strip() or (
+            "Sin Nombre" if innominado else partner.name
+        )
+
         customer_data = {
             "naturalezaReceptor": nat_rec,
             "tipoOperacion": ti_ope,
@@ -762,9 +783,8 @@ class AccountMove(models.Model):
             "ruc": partner.l10n_py_ruc or "",
             "dvReceptor": partner.l10n_py_ruc_dv or "",
             "tipoContribuyente": "2" if partner.is_company else "1",
-            "razonSocial": partner.name,
-            "nombreFantasia": partner.l10n_py_fantasy_name or partner.name,
-            "direccion": partner.street or "N/A",
+            "razonSocial": receiver_name,
+            "nombreFantasia": partner.l10n_py_fantasy_name or receiver_name,
             "numeroCasa": (
                 partner.street_number if hasattr(partner, "street_number") else "0"
             )
@@ -772,6 +792,8 @@ class AccountMove(models.Model):
             "pais": self._get_country_alpha3(partner.country_id) or "PRY",
             "paisDescripcion": partner.country_id.name or "Paraguay",
         }
+        if partner.street:
+            customer_data["direccion"] = partner.street
 
         # Agregar datos de ubicación si están disponibles
         if partner.l10n_py_department_code:
@@ -794,11 +816,17 @@ class AccountMove(models.Model):
         if partner.email:
             customer_data["email"] = partner.email
 
-        # No-contribuyente: incluir documento de identidad (D024/D025)
+        # No-contribuyente: documento de identidad (D024/D025/D026)
         if nat_rec == "2":
             if partner.l10n_py_doc_type:
-                customer_data["documentoTipo"] = int(partner.l10n_py_doc_type)
-            if partner.l10n_py_doc_number:
+                sif_type = _SIFEN_DOC_TYPE.get(partner.l10n_py_doc_type, 9)
+                customer_data["documentoTipo"] = sif_type
+                customer_data["documentoTipoDescripcion"] = _SIFEN_DOC_TYPE_DESC.get(
+                    sif_type, "Otro"
+                )
+            if innominado:
+                customer_data["documentoNumero"] = partner.l10n_py_doc_number or "0"
+            elif partner.l10n_py_doc_number:
                 customer_data["documentoNumero"] = partner.l10n_py_doc_number
 
         return customer_data
@@ -1235,9 +1263,14 @@ class AccountMove(models.Model):
 
         # Validar datos del cliente (F15)
         partner = self.partner_id
+        innominado = partner.l10n_py_doc_type == _INNOMINADO_DOC_TYPE
         if partner.l10n_py_taxpayer_type == "1" and not partner.l10n_py_ruc:
             errors.append(self.env._("El cliente contribuyente debe tener RUC"))
-        if partner.l10n_py_taxpayer_type == "2" and not partner.l10n_py_doc_number:
+        if (
+            partner.l10n_py_taxpayer_type == "2"
+            and not innominado
+            and not partner.l10n_py_doc_number
+        ):
             errors.append(
                 self.env._(
                     "El cliente no contribuyente debe tener número "
@@ -1245,8 +1278,16 @@ class AccountMove(models.Model):
                 )
             )
 
-        if not partner.street:
-            errors.append(self.env._("La dirección del cliente es obligatoria"))
+        # dDirRec is required for Nota de Remisión (C002=7) and B2F (D202=4)
+        is_nre = self.l10n_py_doc_type_code == "7"
+        is_b2f = bool(partner.country_id and partner.country_id.code != "PY")
+        if (is_nre or is_b2f) and not partner.street:
+            errors.append(
+                self.env._(
+                    "La dirección del cliente (dDirRec) es obligatoria "
+                    "en Nota de Remisión y en operaciones B2F."
+                )
+            )
 
         # Validar datos del diario
         journal = self.journal_id
@@ -1294,16 +1335,21 @@ class AccountMove(models.Model):
         # Validar requisitos por tipo de documento (F03-F07)
         errors.extend(self._validate_edi_document_type())
 
-        # Validar nominación obligatoria (> Gs. 7.000.000)
-        _NOMINACION_THRESHOLD = 7000000
-        if self.currency_id.name == "PYG" and self.amount_total > _NOMINACION_THRESHOLD:
-            if partner.l10n_py_taxpayer_type == "2" and not partner.l10n_py_doc_number:
-                errors.append(
-                    self.env._(
-                        "Facturas superiores a Gs. 7.000.000 no pueden "
-                        "ser innominadas. Debe identificar al receptor."
-                    )
+        # Nominación obligatoria (> Gs. 7.000.000): use the document type, not
+        # an empty number. Innominado with dNumIDRec=0 must not bypass this.
+        if (
+            self.currency_id.name == "PYG"
+            and self.amount_total > _NOMINACION_THRESHOLD
+            and partner.l10n_py_taxpayer_type == "2"
+            and (innominado or not partner.l10n_py_doc_number)
+        ):
+            errors.append(
+                self.env._(
+                    "Facturas superiores a Gs. 7.000.000 no pueden "
+                    "ser innominadas. Identifique al receptor con un "
+                    "documento distinto de Innominado."
                 )
+            )
 
         if errors:
             raise UserError("\n".join(errors))
