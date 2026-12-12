@@ -1399,6 +1399,21 @@ class AccountMove(models.Model):
         """Enviar documento a sistema EDI"""
         self.ensure_one()
 
+        if self.state != "posted":
+            raise UserError(
+                self.env._(
+                    "Solo se pueden enviar a EDI facturas publicadas. "
+                    "El número de documento se asigna al publicar."
+                )
+            )
+        if not self.l10n_py_invoice_number:
+            raise UserError(
+                self.env._(
+                    "La factura no tiene número de documento asignado; "
+                    "no se puede transmitir un número de borrador."
+                )
+            )
+
         # Validar datos
         self._validate_edi_data()
 
