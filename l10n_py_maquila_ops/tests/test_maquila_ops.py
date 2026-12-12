@@ -8,6 +8,8 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
+from ..hooks import post_init_hook
+
 
 @tagged("post_install", "-at_install")
 class TestMaquilaOps(TransactionCase):
@@ -548,4 +550,125 @@ class TestMaquilaOps(TransactionCase):
             mapped.l10n_py_iva_affectation,
             "2",
             "a maquila export must end with exonerated VAT, not 10%",
+        )
+
+    def test_maquila_fiscal_positions_map_positive_iva_to_zero(self):
+        """#138: maquila FPs map IVA > 0% onto a 0% tax."""
+        group = self.env["account.tax.group"].create(
+            {"name": "IVA Maquila Map", "country_id": self.py.id}
+        )
+        vat10_sale = self.env["account.tax"].create(
+            {
+                "name": "IVA 10 map sale",
+                "amount": 10,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+                "tax_group_id": group.id,
+                "country_id": self.py.id,
+            }
+        )
+        self.env["account.tax"].create(
+            {
+                "name": "IVA 0 map sale",
+                "amount": 0,
+                "amount_type": "percent",
+                "type_tax_use": "sale",
+                "tax_group_id": group.id,
+                "country_id": self.py.id,
+                "l10n_py_iva_affectation": "2",
+            }
+        )
+        vat10_purchase = self.env["account.tax"].create(
+            {
+                "name": "IVA 10 map purchase",
+                "amount": 10,
+                "amount_type": "percent",
+                "type_tax_use": "purchase",
+                "tax_group_id": group.id,
+                "country_id": self.py.id,
+            }
+        )
+        self.env["account.tax"].create(
+            {
+                "name": "IVA 0 map purchase",
+                "amount": 0,
+                "amount_type": "percent",
+                "type_tax_use": "purchase",
+                "tax_group_id": group.id,
+                "country_id": self.py.id,
+                "l10n_py_iva_affectation": "3",
+            }
+        )
+        fp_export = self.env.ref("l10n_py_maquila_ops.fiscal_position_maquila_export")
+        fp_admission = self.env.ref(
+            "l10n_py_maquila_ops.fiscal_position_maquila_admission"
+        )
+        fp_export._l10n_py_ensure_iva_zero_maps("sale")
+        fp_admission._l10n_py_ensure_iva_zero_maps("purchase")
+        self.assertEqual(fp_export.map_tax(vat10_sale).amount, 0)
+        self.assertEqual(fp_admission.map_tax(vat10_purchase).amount, 0)
+        # Second call reuses the dest already on the fiscal position.
+        fp_export._l10n_py_ensure_iva_zero_maps("sale")
+        self.assertEqual(fp_export.map_tax(vat10_sale).amount, 0)
+
+    def test_maquila_iva_map_creates_zero_tax_and_skips_empty(self):
+        """Create a 0% dest when the company has none; skip if no sources."""
+        company = self.env["res.company"].create({"name": "Maquila Map Isolated"})
+        group = self.env["account.tax.group"].create(
+            {"name": "IVA Isolated", "country_id": self.py.id}
+        )
+        vat10 = (
+            self.env["account.tax"]
+            .with_company(company)
+            .create(
+                {
+                    "name": "IVA 10 isolated",
+                    "amount": 10,
+                    "amount_type": "percent",
+                    "type_tax_use": "sale",
+                    "tax_group_id": group.id,
+                    "company_id": company.id,
+                    "country_id": self.py.id,
+                }
+            )
+        )
+        fp = self.env["account.fiscal.position"].create(
+            {"name": "Maquila isolated FP", "company_id": company.id}
+        )
+        fp._l10n_py_ensure_iva_zero_maps("sale")
+        self.assertEqual(fp.map_tax(vat10).amount, 0)
+        fp_empty = self.env["account.fiscal.position"].create(
+            {"name": "Maquila empty purchase FP", "company_id": company.id}
+        )
+        fp_empty._l10n_py_ensure_iva_zero_maps("purchase")
+        self.assertFalse(fp_empty.tax_ids)
+
+    def test_maquila_hooks_and_onchange_fill_maps(self):
+        post_init_hook(self.env)
+        # Partner without country is treated as domestic, so onchange
+        # assigns the maquila FP instead of keeping an auto-apply one.
+        domestic = self.env["res.partner"].create({"name": "Domestic Maquila"})
+        order = self.env["sale.order"].new(
+            {
+                "partner_id": domestic.id,
+                "company_id": self.company.id,
+                "l10n_py_maquila_program_id": self.program.id,
+            }
+        )
+        order._onchange_maquila_program()
+        self.assertEqual(
+            order.fiscal_position_id,
+            self.env.ref("l10n_py_maquila_ops.fiscal_position_maquila_export"),
+        )
+        purchase = self.env["purchase.order"].new(
+            {
+                "partner_id": self.matriz.id,
+                "company_id": self.company.id,
+                "l10n_py_maquila_program_id": self.program.id,
+            }
+        )
+        purchase._onchange_maquila_program()
+        self.assertEqual(
+            purchase.fiscal_position_id,
+            self.env.ref("l10n_py_maquila_ops.fiscal_position_maquila_admission"),
         )
