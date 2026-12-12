@@ -4,22 +4,22 @@ from odoo import fields, models
 
 
 class City(models.Model):
-    """Extensión de res.city para Paraguay con código SET.
+    """Extensión de res.city para Paraguay con códigos SIFEN.
 
-    Este objeto extiende res.city para incluir el código SET
-    (Subsecretaría de Estado de Tributación) necesario para
-    documentos fiscales en Paraguay.
+    ``l10n_py_code`` is the SIFEN city/locality code (cCiuRec). Several
+    historical Asunción records share the same city code because they map
+    to neighbourhoods of district 1, so uniqueness is not enforced.
     """
 
     _inherit = "res.city"
 
     l10n_py_code = fields.Char(
         string="Código SET",
-        size=4,
-        help=("Código de la ciudad según SET (Subsecretaría de Estado de Tributación)"),
+        size=8,
+        help="Código de la ciudad/localidad según el catálogo SIFEN (cCiuRec).",
     )
 
-    _l10n_py_code_unique = models.Constraint(
-        "unique(l10n_py_code, country_id)",
-        "El código SET de la ciudad debe ser único por país",
+    l10n_py_district_code = fields.Integer(
+        string="Código Distrito SET",
+        help="Código del distrito según el catálogo SIFEN (cDisRec).",
     )
