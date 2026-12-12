@@ -1538,7 +1538,7 @@ class AccountMove(models.Model):
                 )
             )
 
-    def action_cancel_edi(self):
+    def action_cancel_edi(self, reason=""):
         """Cancelar documento electrónico"""
         self.ensure_one()
 
@@ -1548,7 +1548,7 @@ class AccountMove(models.Model):
         self._validate_cancel_deadline()
 
         connector = self._get_edi_connector()
-        response = connector.cancel_document(self.l10n_py_cdc)
+        response = connector.cancel_document(self.l10n_py_cdc, reason=reason or "")
         if response.get("success"):
             self.l10n_py_edi_status = "cancelled"
             self.l10n_py_edi_message = f"Cancelado el {fields.Datetime.now()}"

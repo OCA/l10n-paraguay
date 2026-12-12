@@ -30,4 +30,11 @@
             </form>
         </field>
     </record>
+    <record id="action_l10n_py_edi_cancel_wizard" model="ir.actions.act_window">
+        <field name="name">Cancelar EDI</field>
+        <field name="res_model">l10n_py.edi.cancel.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="account.model_account_move" />
+    </record>
 </odoo>
