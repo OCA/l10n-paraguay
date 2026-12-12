@@ -1,6 +1,8 @@
 # Copyright 2026 KMEE
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 
+from unittest.mock import patch
+
 from dateutil.relativedelta import relativedelta
 
 from odoo import fields
@@ -290,6 +292,45 @@ class TestMaquilaOps(TransactionCase):
         move = self.env["account.move"].browse(res["res_id"])
         self.assertEqual(move.l10n_py_maquila_program_id, self.program)
         self.assertEqual(len(move.line_ids), 2)
+
+    def test_tum_wizard_converts_pyg_invoice_totals(self):
+        pyg = self.env.ref("base.PYG")
+        usd = self.env.ref("base.USD")
+        invoice = self.env["account.move"].create(
+            {
+                "move_type": "out_invoice",
+                "partner_id": self.matriz.id,
+                "currency_id": pyg.id,
+                "invoice_date": "2026-06-15",
+                "l10n_py_maquila_program_id": self.program.id,
+                "invoice_line_ids": [
+                    (
+                        0,
+                        0,
+                        {
+                            "name": "Export PYG",
+                            "quantity": 1,
+                            "price_unit": 7300000,
+                        },
+                    )
+                ],
+            }
+        )
+        wiz = self.env["l10n_py.maquila.tum.wizard"].create(
+            {
+                "program_id": self.program.id,
+                "period_start": "2026-01-01",
+                "period_end": "2026-12-31",
+                "currency_id": usd.id,
+            }
+        )
+        with patch.object(
+            type(invoice.currency_id), "_convert", return_value=1000.0
+        ) as convert:
+            total = wiz._sum_invoices_in_wizard_currency(invoice)
+        convert.assert_called()
+        self.assertEqual(total, 1000.0)
+        self.assertNotEqual(total, invoice.amount_total)
 
     def test_tax_credit_wizard(self):
         _j, exp_acc, pay_acc = self._accounts()
