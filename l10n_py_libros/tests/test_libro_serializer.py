@@ -72,8 +72,10 @@ class TestLibroSerializer(LibroCommonCase):
     def test_lote_manual_override_com_multiplos_sublotes_rejeitado(self):
         libro = self._create_libro("egresos", lote_manual_override="ABCDE")
         self._bulk_create_egresos_lines(libro, 5001)
-        with self.assertRaises(UserError):
+        with self.assertRaises(UserError) as err:
             libro.action_download_zip()
+        self.assertIn("ABCDE", str(err.exception))
+        self.assertNotIn("XXXXX", str(err.exception))
 
     def test_nome_arquivo_955_e_956(self):
         libro_955 = self._create_libro("egresos", obligacion="955", year=2026, month=1)
