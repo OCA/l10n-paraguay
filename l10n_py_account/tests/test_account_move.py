@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from odoo.exceptions import UserError
 from odoo.tests import tagged
-from odoo.tests.common import TransactionCase
+from odoo.tests.common import TransactionCase, new_test_user
 
 
 @tagged("post_install", "-at_install", "l10n_py")
@@ -250,6 +250,18 @@ class TestAccountMove(TransactionCase):
         invoice.action_post()
         self.assertEqual(invoice.l10n_py_invoice_number, 1)
         self.assertEqual(invoice.l10n_py_full_invoice_number, "001-001-0000001")
+
+    def test_invoicing_user_can_post(self):
+        """Posting must not write the timbrado; invoicing users can only read it."""
+        user = new_test_user(
+            self.env,
+            login="py_timbrado_invoice_user",
+            groups="base.group_user,account.group_account_invoice",
+        )
+        invoice = self._create_invoice()
+        invoice.with_user(user).action_post()
+        self.assertEqual(invoice.state, "posted")
+        self.assertEqual(invoice.l10n_py_invoice_number, 1)
 
     def test_action_post_sequential(self):
         """F02: 3 facturas confirmadas → números 1, 2, 3"""
