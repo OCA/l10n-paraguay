@@ -82,6 +82,27 @@ class TestAccountAuthorization(TransactionCase):
         )
         self.assertEqual(auth.state, "to_expire")
 
+    def test_cron_recomputes_stored_state(self):
+        """Stored state is refreshed when validity dates have passed."""
+        auth = self._create_authorization()
+        self.assertEqual(auth.state, "valid")
+        self.env.flush_all()
+        self.env.cr.execute(
+            """
+            UPDATE account_authorization
+               SET date_from = %s, date_to = %s, state = 'valid'
+             WHERE id = %s
+            """,
+            (
+                self.today - timedelta(days=400),
+                self.today - timedelta(days=35),
+                auth.id,
+            ),
+        )
+        self.env.invalidate_all()
+        self.Authorization._cron_recompute_state()
+        self.assertEqual(auth.state, "expired")
+
     def test_timbrado_format_validation(self):
         """F01: Rechaza timbrado con != 8 dígitos"""
         with self.assertRaises(ValidationError):
