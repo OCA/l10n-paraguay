@@ -24,6 +24,18 @@ class AccountMoveSendEDIWizard(models.TransientModel):
             raise UserError(self.env._("No se seleccionó una factura"))
 
         self.invoice_id.action_send_edi()
+        if self.invoice_id.l10n_py_edi_status == "rejected":
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": self.env._("Envío rechazado"),
+                    "message": self.invoice_id.l10n_py_edi_message
+                    or self.env._("El documento fue rechazado por el SIFEN"),
+                    "type": "danger",
+                    "sticky": False,
+                },
+            }
 
         return {
             "type": "ir.actions.client",
