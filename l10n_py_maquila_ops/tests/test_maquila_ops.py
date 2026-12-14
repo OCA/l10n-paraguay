@@ -549,3 +549,10 @@ class TestMaquilaOps(TransactionCase):
             "2",
             "a maquila export must end with exonerated VAT, not 10%",
         )
+
+    def test_tum_and_tax_credit_menus_require_manager(self):
+        manager = self.env.ref("l10n_py_maquila_base.group_maquila_manager")
+        tum = self.env.ref("l10n_py_maquila_ops.menu_maquila_tum")
+        tax = self.env.ref("l10n_py_maquila_ops.menu_maquila_tax_credit")
+        self.assertIn(manager, tum.group_ids)
+        self.assertIn(manager, tax.group_ids)
