@@ -320,6 +320,24 @@ class TestMaquilaMrp(TransactionCase):
         with self.assertRaises(UserError):
             line.set_product_qty_gross()
 
+    def test_form_product_qty_recomputes_net_from_loss(self):
+        """Gross quantity onchange applies the loss; changing the loss does not."""
+        bom_form = Form(self.bom)
+        with bom_form.bom_line_ids.edit(0) as line:
+            line.loss_percentage = 25
+            line.product_qty = 4
+        bom = bom_form.save()
+        self.assertEqual(bom.bom_line_ids[0].product_qty_net, 3)
+
+        bom_form = Form(bom)
+        with bom_form.bom_line_ids.edit(0) as line:
+            line.product_qty_net = 1
+            line.loss_percentage = 10
+        bom = bom_form.save()
+        line = bom.bom_line_ids[0]
+        self.assertEqual(line.product_qty_net, 1)
+        self.assertNotEqual(line.diff_product_qty_gross_net, 0)
+
     def test_production_program_editable_without_bom(self):
         loose = self.env["product.product"].create(
             {"name": "MRP Loose", "is_storable": True, "categ_id": self.categ.id}
