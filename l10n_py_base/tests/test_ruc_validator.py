@@ -100,8 +100,36 @@ class TestRucValidator(TransactionCase):
         self.assertEqual(RUCValidator.get_check_digit("80028061"), "0")
 
     def test_format_ruc_includes_dv(self):
-        """Formato RUC con DV calculado"""
-        self.assertEqual(RUCValidator.format_ruc("80028061"), "80028061-0")
+        """l10n_py_ruc is a base: the check digit is computed, never guessed."""
+        self.assertEqual(RUCValidator.format_base("80028061"), "80028061-0")
+        self.assertEqual(RUCValidator.format_base("1068466"), "1068466-2")
+
+    def test_format_ruc_without_hyphen_keeps_existing_dv(self):
+        """Nine digits are base + DV. Shorter numbers without a hyphen stay put."""
+        self.assertEqual(RUCValidator.format_ruc("800280610"), "80028061-0")
+        self.assertEqual(RUCValidator.format_ruc("10684603"), "10684603")
+        self.assertEqual(RUCValidator.format_ruc("10684604"), "10684604")
+        self.assertNotEqual(RUCValidator.format_ruc("10684604"), "10684604-3")
+
+    def test_format_ruc_legal_entity_base_without_hyphen(self):
+        """Eight digits without a hyphen are not rewritten into another RUC."""
+        self.assertEqual(RUCValidator.format_ruc("80012345"), "80012345")
+        self.assertTrue(RUCValidator.vat_needs_hyphen("80012345"))
+        self.assertEqual(RUCValidator.format_base("80012345"), "80012345-0")
+        self.assertEqual(RUCValidator.get_ruc_number("80012345"), "80012345")
+
+    def test_format_ruc_short_base_and_hyphenated(self):
+        """A short base keeps its hyphen; without one it is not given a new DV."""
+        self.assertEqual(RUCValidator.format_ruc("2660"), "2660")
+        self.assertEqual(RUCValidator.format_base("2660"), "2660-3")
+        self.assertEqual(RUCValidator.format_ruc("1068460-3"), "1068460-3")
+        self.assertEqual(
+            RUCValidator.format_ruc("800280610", include_dv=False), "80028061"
+        )
+
+    def test_format_ruc_non_numeric_unchanged(self):
+        self.assertEqual(RUCValidator.format_ruc("RUC-X"), "RUC-X")
+        self.assertEqual(RUCValidator.get_ruc_number("RUC-X"), "")
 
     def test_format_ruc_excludes_dv(self):
         """Formato RUC sin DV"""
