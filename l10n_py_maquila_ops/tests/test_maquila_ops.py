@@ -355,6 +355,22 @@ class TestMaquilaOps(TransactionCase):
         with self.assertRaises(UserError):
             order.action_confirm()
 
+    def test_maquila_order_refused_without_partner_country(self):
+        """Missing country is refused, even when the amount is inside the cap."""
+        self._prior_year_export(100000)  # cap = 10000
+        order = self._domestic_sale(50)  # 5000, inside the cap
+        order.partner_id.country_id = False
+        with self.assertRaisesRegex(UserError, "no country"):
+            order.action_confirm()
+        self.assertNotEqual(order.state, "sale")
+
+    def test_export_sale_skips_cap(self):
+        self._prior_year_export(100000)
+        order = self._domestic_sale(200)
+        order.partner_id.country_id = self.env.ref("base.us").id
+        order.action_confirm()
+        self.assertEqual(order.state, "sale")
+
     def test_domestic_sale_no_prior_export_blocked(self):
         # Pure maquila without exports in the last year: cap == 0 (Art. 18).
         order = self._domestic_sale(200)
