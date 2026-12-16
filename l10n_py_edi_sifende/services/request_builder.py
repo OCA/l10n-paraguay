@@ -8,8 +8,10 @@ from odoo.exceptions import UserError
 PLACEHOLDER_ADDRESS = "N/A"
 PYG = "PYG"
 
-# l10n_py_doc_type de OCA (1 CI, 2 pasaporte, 3 carnet, 4 innominado) -> tiTipDocRec
-OCA_DOC_TYPE_TO_SIFEN = {1: 1, 2: 2, 3: 4, 4: 5}
+# documentoTipo is SIFEN iTipIDRec once l10n_py_edi_base maps it (3→4 carnet,
+# 4→5 innominado). Keep a 3→4 shim so a raw OCA carnet still works; never
+# map 4→5 or a SIFEN carnet becomes innominado.
+OCA_DOC_TYPE_TO_SIFEN = {1: 1, 2: 2, 3: 4}
 # l10n_py_nre_motive de OCA (4 importación, 5 entre locales, 6 otros) -> iMotivTras
 OCA_NRE_MOTIVE_TO_SIFEN = {1: 1, 2: 2, 3: 3, 4: 5, 5: 7, 6: 99}
 SIFEN_MOTIVE_OTHER = 99
