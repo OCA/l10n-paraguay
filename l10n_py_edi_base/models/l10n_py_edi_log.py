@@ -48,6 +48,13 @@ class EDILog(models.Model):
         help="Documento fiscal relacionado",
     )
 
+    company_id = fields.Many2one(
+        "res.company",
+        string="Compañía",
+        default=lambda self: self.env.company,
+        index=True,
+    )
+
     cdc = fields.Char(string="CDC", index=True, help="Código de Control del documento")
 
     # ============== PROVEDOR EDI ==============
@@ -170,6 +177,30 @@ class EDILog(models.Model):
                 record.duration_human = "N/A"
 
     # ============== MÉTODOS PÚBLICOS ==============
+
+    def _company_from_document(self, document_id):
+        document = self.env["account.move"].browse(document_id)
+        return document.company_id.id if document.company_id else False
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            document_id = vals.get("document_id")
+            if document_id:
+                company_id = self._company_from_document(document_id)
+                if company_id:
+                    vals["company_id"] = company_id
+            elif not vals.get("company_id"):
+                vals["company_id"] = self.env.company.id
+        return super().create(vals_list)
+
+    def write(self, vals):
+        document_id = vals.get("document_id")
+        if document_id and "company_id" not in vals:
+            company_id = self._company_from_document(document_id)
+            if company_id:
+                vals = dict(vals, company_id=company_id)
+        return super().write(vals)
 
     @api.model
     def log_operation(
