@@ -8,4 +8,12 @@
         <field name="interval_number">1</field>
         <field name="interval_type">days</field>
     </record>
+    <record id="ir_cron_maquila_admission_expiry" model="ir.cron">
+        <field name="name">Maquila: expire temporary admissions</field>
+        <field name="model_id" ref="model_l10n_py_maquila_admission" />
+        <field name="state">code</field>
+        <field name="code">model._cron_expire_admissions()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
 </odoo>
