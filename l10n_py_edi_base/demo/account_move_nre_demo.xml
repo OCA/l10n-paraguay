@@ -86,7 +86,7 @@
         <field name="invoice_date" eval="time.strftime('%Y-%m') + '-22'" />
         <field name="l10n_latam_document_type_id" ref="l10n_py_account.dc_py_nr" />
         <field name="l10n_py_authorization_id" ref="demo_authorization_nre" />
-        <field name="l10n_py_nre_motive">5</field>
+        <field name="l10n_py_nre_motive">7</field>
         <field
             name="invoice_line_ids"
             eval="[
