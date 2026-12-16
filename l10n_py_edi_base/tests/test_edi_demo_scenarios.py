@@ -341,7 +341,7 @@ class TestEdiDemoScenarios(TransactionCase):
         move = self._create_move(
             "7",
             partner_id=partner_same.id,
-            l10n_py_nre_motive="5",
+            l10n_py_nre_motive="7",
         )
         errors = move._validate_edi_document_type()
         self.assertFalse(errors)
@@ -351,7 +351,7 @@ class TestEdiDemoScenarios(TransactionCase):
         move = self._create_move(
             "7",
             partner_id=self.partner_servicios.id,
-            l10n_py_nre_motive="5",
+            l10n_py_nre_motive="7",
         )
         errors = move._validate_edi_document_type()
         self.assertTrue(any("RUC" in e for e in errors))
