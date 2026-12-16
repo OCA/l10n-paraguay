@@ -88,24 +88,24 @@
         <field name="name">CANINDEYÚ</field>
         <field name="code">14</field>
         <field name="country_id" ref="base.py" />
-        <field name="l10n_py_code">15</field>
+        <field name="l10n_py_code">18</field>
     </record>
     <record id="state_py_presidente_hayes" model="res.country.state">
         <field name="name">PRESIDENTE HAYES</field>
         <field name="code">15</field>
         <field name="country_id" ref="base.py" />
-        <field name="l10n_py_code">16</field>
+        <field name="l10n_py_code">15</field>
     </record>
     <record id="state_py_boqueron" model="res.country.state">
         <field name="name">BOQUERÓN</field>
         <field name="code">16</field>
         <field name="country_id" ref="base.py" />
-        <field name="l10n_py_code">17</field>
+        <field name="l10n_py_code">16</field>
     </record>
     <record id="state_py_alto_paraguay" model="res.country.state">
         <field name="name">ALTO PARAGUAY</field>
         <field name="code">17</field>
         <field name="country_id" ref="base.py" />
-        <field name="l10n_py_code">18</field>
+        <field name="l10n_py_code">17</field>
     </record>
 </odoo>
