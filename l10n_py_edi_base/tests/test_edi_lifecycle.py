@@ -220,6 +220,68 @@ class TestEDILifecycle(TransactionCase):
                 }
             )
 
+    def test_inutilize_payload_from_authorization(self):
+        """F11: payload uses establishment, expedition point and latam type."""
+        inut = self.env["l10n_py.number.inutilization"].create(
+            {
+                "authorization_id": self.authorization.id,
+                "number_from": 9980,
+                "number_to": 9981,
+                "motive": "Test payload",
+            }
+        )
+        data = inut._prepare_inutilization_data()
+        self.assertEqual(data["establecimiento"], "001")
+        self.assertEqual(data["punto"], "001")
+        self.assertEqual(data["tipoDocumento"], 1)
+
+    def test_inutilize_payload_uses_remision_numbering(self):
+        """A Nota de Remisión timbrado is not rewritten as Factura 001-001."""
+        doc_type = self.env.ref("l10n_py_account.dc_py_nr")
+        today = date.today()
+        authorization = self.env["account.authorization"].create(
+            {
+                "name": "12345678",
+                "date_from": today - timedelta(days=10),
+                "date_to": today + timedelta(days=355),
+                "invoice_number_from": 1,
+                "invoice_number_to": 1000,
+                "establishment": "003",
+                "expedition_point": "002",
+                "l10n_latam_document_type_id": doc_type.id,
+                "company_id": self.company.id,
+            }
+        )
+        inut = self.env["l10n_py.number.inutilization"].create(
+            {
+                "authorization_id": authorization.id,
+                "number_from": 5,
+                "number_to": 9,
+                "motive": "Saltos en la numeración",
+            }
+        )
+        data = inut._prepare_inutilization_data()
+        self.assertEqual(data["tipoDocumento"], 7)
+        self.assertEqual(data["establecimiento"], "003")
+        self.assertEqual(data["punto"], "002")
+        self.assertEqual(data["numeroDesde"], "0000005")
+        self.assertEqual(data["numeroHasta"], "0000009")
+
+    def test_inutilize_rejected_invoice_not_blocking(self):
+        """Rejected DEs do not occupy the number for inutilization."""
+        move = self._create_and_post_invoice()
+        move.l10n_py_edi_status = "rejected"
+        used_number = move.l10n_py_invoice_number
+        inut = self.env["l10n_py.number.inutilization"].create(
+            {
+                "authorization_id": self.authorization.id,
+                "number_from": used_number,
+                "number_to": used_number,
+                "motive": "Número rechazado reutilizable",
+            }
+        )
+        self.assertEqual(inut.state, "draft")
+
     def test_inutilize_reversed_range(self):
         """F11: Rango invertido → error"""
         with self.assertRaises(ValidationError):
