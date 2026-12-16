@@ -124,6 +124,21 @@ class TestRDeBuilder(TransactionCase):
         rec = self._build().DE.gDatGralOpe.gDatRec
         self.assertEqual(rec.dRucRec, "12345678")
         self.assertEqual(rec.dNomRec, "Test Customer")
+        self.assertEqual(rec.dDirRec, "Calle Test 123")
+
+    def test_receptor_omits_empty_address(self):
+        """An empty street is not sent as dDirRec."""
+        data = self._get_sample_invoice_data()
+        data["cliente"]["direccion"] = ""
+        rec = self._build(invoice=data).DE.gDatGralOpe.gDatRec
+        self.assertFalse(rec.dDirRec)
+
+    def test_receptor_sets_document_type_description(self):
+        """dDTipIDRec follows documentoTipoDescripcion."""
+        data = self._get_sample_invoice_data()
+        data["cliente"]["documentoTipoDescripcion"] = "Cédula paraguaya"
+        rec = self._build(invoice=data).DE.gDatGralOpe.gDatRec
+        self.assertEqual(rec.dDTipIDRec, "Cédula paraguaya")
 
     def test_build_items(self):
         """gCamItem contiene los ítems de la factura."""
