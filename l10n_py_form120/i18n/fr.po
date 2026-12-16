@@ -1,0 +1,436 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# * l10n_py_form120
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 22:10+0000\n"
+"PO-Revision-Date: 2026-12-16 22:10+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__1
+msgid "January"
+msgstr "Janvier"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__2
+msgid "February"
+msgstr "Février"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__3
+msgid "March"
+msgstr "Mars"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__4
+msgid "April"
+msgstr "Avril"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__5
+msgid "May"
+msgstr "Mai"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__6
+msgid "June"
+msgstr "Juin"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__7
+msgid "July"
+msgstr "Juillet"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__8
+msgid "August"
+msgstr "Août"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__9
+msgid "September"
+msgstr "Septembre"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__10
+msgid "October"
+msgstr "Octobre"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__11
+msgid "November"
+msgstr "Novembre"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_form120__month__12
+msgid "December"
+msgstr "Décembre"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__year
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_search
+msgid "Year"
+msgstr "Année"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__month
+msgid "Month"
+msgstr "Mois"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__name
+msgid "Period"
+msgstr "Période"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__date_from
+msgid "Start date"
+msgstr "Date de début"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__date_to
+msgid "End date"
+msgstr "Date de fin"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__sale_base_10
+msgid "Taxed base 10%"
+msgstr "Base imposable 10 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__sale_tax_10
+msgid "VAT debit 10%"
+msgstr "TVA collectée 10 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__sale_base_5
+msgid "Taxed base 5%"
+msgstr "Base imposable 5 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__sale_tax_5
+msgid "VAT debit 5%"
+msgstr "TVA collectée 5 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__sale_base_exento
+msgid "Exempt base"
+msgstr "Base exonérée"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__sale_base_exonerado
+msgid "Exonerated base"
+msgstr "Base dispensée"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__purchase_base_10
+msgid "Purchase base 10%"
+msgstr "Base achats 10 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__purchase_tax_10
+msgid "Input VAT 10%"
+msgstr "TVA déductible 10 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__purchase_base_5
+msgid "Purchase base 5%"
+msgstr "Base achats 5 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__purchase_tax_5
+msgid "Input VAT 5%"
+msgstr "TVA déductible 5 %"
+
+#. module: l10n_py_form120
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_form
+msgid "Compute"
+msgstr "Calculer"
+
+#. module: l10n_py_form120
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_form
+msgid "Sales"
+msgstr "Ventes"
+
+#. module: l10n_py_form120
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_form
+msgid "Purchases (gross credit)"
+msgstr "Achats (crédit brut)"
+
+#. module: l10n_py_form120
+#: model:ir.ui.menu,name:l10n_py_form120.menu_l10n_py_form120
+#: model:ir.actions.act_window,name:l10n_py_form120.action_l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_payment__form120_id
+msgid "Form 120"
+msgstr "Formulaire 120"
+
+#. module: l10n_py_form120
+#: model:ir.ui.menu,name:l10n_py_form120.menu_l10n_py_iva
+msgid "IVA"
+msgstr "TVA"
+
+#. module: l10n_py_form120
+#: model:ir.model,name:l10n_py_form120.model_l10n_py_form120
+msgid "Form 120 (VAT)"
+msgstr "Formulaire 120 (TVA)"
+
+#. module: l10n_py_form120
+#: model:ir.module.module,shortdesc:base.module_l10n_py_form120
+msgid "Paraguay - Form 120"
+msgstr "Paraguay - Formulaire 120"
+
+#. module: l10n_py_form120
+#: model:ir.module.module,summary:base.module_l10n_py_form120
+msgid "Monthly VAT figures (Form 120) from invoices"
+msgstr "Chiffres de TVA mensuelle (formulaire 120) à partir des factures"
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_form120.py:0
+msgid "A Form 120 already exists for this company and period."
+msgstr "Un formulaire 120 existe déjà pour cette société et cette période."
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_form120.py:0
+msgid "The period year is not valid."
+msgstr "L'année de la période n'est pas valide."
+
+#. module: l10n_py_form120
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_form
+msgid "These figures come from the posted invoices and IVA withholding certificates of the period. The balance in favor comes from the previous form, or from the opening balance when there is no previous form. The proportional credit, the six-month accumulation and the fine are not calculated."
+msgstr "Ces montants proviennent des factures comptabilisées et des certificats de retenue de TVA de la période. Le solde en faveur provient du formulaire précédent, ou du solde d'ouverture lorsqu'il n'y a pas de formulaire précédent. Le crédit proportionnel, le cumul de six mois et l'amende ne sont pas calculés."
+
+#. module: l10n_py_form120
+#: model:ir.model,name:l10n_py_form120.model_l10n_py_iva_withholding
+msgid "IVA withholding certificate"
+msgstr "Certificat de retenue de TVA"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_withholding__number
+msgid "Certificate number"
+msgstr "Numéro du certificat"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_withholding__partner_id
+msgid "Withholding agent"
+msgstr "Agent de retenue"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_withholding__invoice_id
+msgid "Invoice"
+msgstr "Facture"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_withholding__move_id
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_payment__move_id
+msgid "Journal entry"
+msgstr "Écriture"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_iva_withholding__state__draft
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_iva_payment__state__draft
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_withholding_form
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_withholding_search
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_payment_form
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_payment_search
+msgid "Draft"
+msgstr "Brouillon"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_iva_withholding__state__posted
+#: model:ir.model.fields.selection,name:l10n_py_form120.selection__l10n_py_iva_payment__state__posted
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_withholding_form
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_withholding_search
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_payment_form
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_payment_search
+msgid "Posted"
+msgstr "Comptabilisé"
+
+#. module: l10n_py_form120
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_withholding_form
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_payment_form
+msgid "Post"
+msgstr "Comptabiliser"
+
+#. module: l10n_py_form120
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_withholding_form
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_iva_payment_form
+msgid "Reset to Draft"
+msgstr "Remettre en brouillon"
+
+#. module: l10n_py_form120
+msgid "A withholding certificate with this number already exists."
+msgstr "Un certificat de retenue avec ce numéro existe déjà."
+
+#. module: l10n_py_form120
+msgid "The withheld amount must be positive."
+msgstr "Le montant retenu doit être positif."
+
+#. module: l10n_py_form120
+msgid "The invoice does not belong to this withholding agent."
+msgstr "La facture n'appartient pas à cet agent de retenue."
+
+#. module: l10n_py_form120
+msgid "A posted withholding certificate cannot be changed."
+msgstr "Un certificat de retenue comptabilisé ne peut pas être modifié."
+
+#. module: l10n_py_form120
+msgid "The chart has no IVA withholdings account (%s)."
+msgstr "Le plan n'a pas de compte de retenues de TVA (%s)."
+
+#. module: l10n_py_form120
+msgid "The withholding agent has no receivable account."
+msgstr "L'agent de retenue n'a pas de compte client."
+
+#. module: l10n_py_form120
+msgid "The company has no miscellaneous journal."
+msgstr "La société n'a pas de journal des opérations diverses."
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__withholding_amount
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_form
+msgid "Withholdings"
+msgstr "Retenues"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__opening_balance
+msgid "Opening balance"
+msgstr "Solde d'ouverture"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,help:l10n_py_form120.field_l10n_py_form120__opening_balance
+msgid "Used only when the previous month has no Form 120."
+msgstr "Utilisé seulement lorsque le mois précédent n'a pas de formulaire 120."
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__previous_balance
+msgid "Previous balance in favor"
+msgstr "Solde en faveur de la période précédente"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__tax_to_pay
+msgid "VAT to pay"
+msgstr "TVA à payer"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__balance_in_favor
+msgid "Balance in favor"
+msgstr "Solde en faveur"
+
+#. module: l10n_py_form120
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_form
+msgid "Settlement"
+msgstr "Liquidation"
+
+#. module: l10n_py_form120
+#: model:ir.ui.menu,name:l10n_py_form120.menu_l10n_py_iva_withholding
+#: model:ir.actions.act_window,name:l10n_py_form120.action_l10n_py_iva_withholding
+msgid "IVA withholdings"
+msgstr "Retenues de TVA"
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__sale_base_export
+msgid "Export base"
+msgstr "Base d'exportation"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__purchase_base_import_10
+msgid "Import base 10%"
+msgstr "Base importations 10 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__purchase_tax_import_10
+msgid "Import VAT 10%"
+msgstr "TVA à l'importation 10 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__purchase_base_import_5
+msgid "Import base 5%"
+msgstr "Base importations 5 %"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_form120__purchase_tax_import_5
+msgid "Import VAT 5%"
+msgstr "TVA à l'importation 5 %"
+
+#. module: l10n_py_form120
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_form
+msgid "Imports"
+msgstr "Importations"
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_withholding__date
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_payment__date
+msgid "Date"
+msgstr "Date"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_withholding__amount
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_payment__amount
+msgid "Amount"
+msgstr "Montant"
+
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_payment__number
+msgid "Guide number"
+msgstr "Numéro du bordereau"
+
+#. module: l10n_py_form120
+#: model:ir.model,name:l10n_py_form120.model_l10n_py_iva_payment
+msgid "IVA payment guide"
+msgstr "Bordereau de paiement de la TVA"
+
+#. module: l10n_py_form120
+#: model:ir.model.fields,field_description:l10n_py_form120.field_l10n_py_iva_payment__journal_id
+msgid "Bank journal"
+msgstr "Journal de banque"
+
+#. module: l10n_py_form120
+#: model:ir.ui.menu,name:l10n_py_form120.menu_l10n_py_iva_payment
+#: model:ir.actions.act_window,name:l10n_py_form120.action_l10n_py_iva_payment
+#: model_terms:ir.ui.view,arch_db:l10n_py_form120.view_l10n_py_form120_form
+msgid "Payment guides"
+msgstr "Bordereaux de paiement"
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_iva_payment.py:0
+msgid "A payment guide with this number already exists."
+msgstr "Un bordereau de paiement avec ce numéro existe déjà."
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_iva_payment.py:0
+msgid "This Form 120 already has a payment guide."
+msgstr "Ce formulaire 120 a déjà un bordereau de paiement."
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_iva_payment.py:0
+msgid "The guide amount must be positive."
+msgstr "Le montant du bordereau doit être positif."
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_iva_payment.py:0
+msgid "The chart has no IVA payable account (%s)."
+msgstr "Le plan comptable n'a pas de compte de TVA à payer (%s)."
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_iva_payment.py:0
+msgid "The bank journal has no default account."
+msgstr "Le journal de banque n'a pas de compte par défaut."
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_iva_payment.py:0
+msgid "A posted payment guide cannot be changed."
+msgstr "Un bordereau de paiement comptabilisé ne peut pas être modifié."
+
+#. module: l10n_py_form120
+#: code:addons/l10n_py_form120/models/l10n_py_iva_payment.py:0
+msgid "The Form 120 does not belong to this company."
+msgstr "Le formulaire 120 n'appartient pas à cette société."
