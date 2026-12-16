@@ -35,6 +35,36 @@ class TestGeographicData(TransactionCase):
         self.assertGreater(
             len(departments), 0, "Al menos un departamento debe tener código SET"
         )
+        # SIFEN department codes 15-18. The previous data shifted Canindeyú,
+        # Presidente Hayes, Boquerón and Alto Paraguay by one.
+        expected = {
+            "state_py_presidente_hayes": 15,
+            "state_py_boqueron": 16,
+            "state_py_alto_paraguay": 17,
+            "state_py_canindeyu": 18,
+        }
+        for xmlid, code in expected.items():
+            state = self.env.ref(f"l10n_py_base.{xmlid}")
+            self.assertEqual(state.l10n_py_code, code)
+
+    def test_city_codes_follow_geographic_reference(self):
+        """Homonyms take the district of the same name, not another locality."""
+        lambare = self.env["res.city"].search(
+            [("name", "=", "LAMBARÉ"), ("country_id", "=", self.country_py.id)],
+            limit=1,
+        )
+        self.assertEqual(lambare.l10n_py_code, "6106")
+        self.assertEqual(lambare.l10n_py_district_code, 169)
+        concepcion = self.env.ref("l10n_py_base.state_py_concepcion")
+        capital = self.env["res.city"].search(
+            [
+                ("name", "=", "CONCEPCIÓN"),
+                ("state_id", "=", concepcion.id),
+            ],
+            limit=1,
+        )
+        self.assertEqual(capital.l10n_py_code, "3")
+        self.assertEqual(capital.l10n_py_district_code, 2)
 
     def test_cities_loaded(self):
         """Ciudades PY deben estar cargadas"""
