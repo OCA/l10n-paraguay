@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_l10n_py_form120_user,l10n_py.form120.user,model_l10n_py_form120,account.group_account_readonly,1,0,0,0
+access_l10n_py_form120_invoice,l10n_py.form120.invoice,model_l10n_py_form120,account.group_account_invoice,1,1,1,1
+access_l10n_py_iva_withholding_user,l10n_py.iva.withholding.user,model_l10n_py_iva_withholding,account.group_account_readonly,1,0,0,0
+access_l10n_py_iva_withholding_invoice,l10n_py.iva.withholding.invoice,model_l10n_py_iva_withholding,account.group_account_invoice,1,1,1,1
+access_l10n_py_iva_payment_user,l10n_py.iva.payment.user,model_l10n_py_iva_payment,account.group_account_readonly,1,0,0,0
+access_l10n_py_iva_payment_invoice,l10n_py.iva.payment.invoice,model_l10n_py_iva_payment,account.group_account_invoice,1,1,1,1
