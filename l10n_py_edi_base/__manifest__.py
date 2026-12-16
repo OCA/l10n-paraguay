@@ -21,15 +21,14 @@
         "data/ir_cron_data.xml",
         # Views
         "views/res_company_views.xml",
+        "wizard/account_move_send_edi_views.xml",
+        "wizard/l10n_py_edi_cancel_wizard_views.xml",
         "views/account_move_views.xml",
         "views/product_template_views.xml",
         "views/l10n_py_edi_log_views.xml",
         "views/l10n_py_associated_document_views.xml",
         "views/l10n_py_number_inutilization_views.xml",
         "views/l10n_py_transport_views.xml",
-        # Wizards
-        "wizard/account_move_send_edi_views.xml",
-        "wizard/l10n_py_edi_cancel_wizard_views.xml",
         # Reports
         "report/kude_report_template.xml",
         "report/kude_report.xml",
