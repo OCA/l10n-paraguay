@@ -121,6 +121,8 @@ _TIP_DOC_ASO_DESC = {
 
 _CURRENCY_MAP = {m.value: m for m in CMondT}
 
+# E606 iTiPago is 1-21 plus 99. Names are the binding members: a missing
+# member fails at import instead of borrowing the next unused description.
 _TIP_PAGO_DESC = {
     1: TdDesTiPagValue.EFECTIVO,
     2: TdDesTiPagValue.CHEQUE,
@@ -133,9 +135,20 @@ _TIP_PAGO_DESC = {
     9: TdDesTiPagValue.VALE,
     10: TdDesTiPagValue.RETENCI_N,
     11: TdDesTiPagValue.PAGO_POR_ANTICIPO,
+    12: TdDesTiPagValue.VALOR_FISCAL,
+    13: TdDesTiPagValue.VALOR_COMERCIAL,
+    14: TdDesTiPagValue.COMPENSACI_N,
+    15: TdDesTiPagValue.PERMUTA,
+    16: TdDesTiPagValue.PAGO_BANCARIO,
+    17: TdDesTiPagValue.PAGO_M_VIL,
+    18: TdDesTiPagValue.DONACI_N,
+    19: TdDesTiPagValue.PROMOCI_N,
+    20: TdDesTiPagValue.CONSUMO_INTERNO,
+    21: TdDesTiPagValue.PAGO_ELECTR_NICO,
+    99: "Otro",
 }
 
-_TIP_PAGO_CODE = {i: TiTiPago(i) for i in range(1, 12)}
+_TIP_PAGO_CODE = {code: TiTiPago(code) for code in _TIP_PAGO_DESC}
 
 _MOD_TRANS_DESC = {
     1: TdDesModTrans.TERRESTRE,
@@ -387,8 +400,8 @@ class RDeBuilder:
             tipo_pago = entrega.get("tipo", 1)
             currency_name = entrega.get("moneda", "PYG")
             pag_cont = TgPagCont(
-                iTiPago=_TIP_PAGO_CODE.get(tipo_pago, TiTiPago.VALUE_1),
-                dDesTiPag=_TIP_PAGO_DESC.get(tipo_pago, TdDesTiPagValue.EFECTIVO),
+                iTiPago=_TIP_PAGO_CODE[tipo_pago],
+                dDesTiPag=_TIP_PAGO_DESC[tipo_pago],
                 dMonTiPag=Decimal(str(entrega.get("monto", 0))),
                 cMoneTiPag=_get_currency_enum(currency_name),
                 dDMoneTiPag=_get_currency_desc(currency_name),
@@ -485,10 +498,10 @@ class RDeBuilder:
             if iva_tipo == 4:
                 prop_iva = Decimal(str(item_data.get("ivaBase", 100)))
                 base_exenta = (
-                    Decimal("100") * total_item * (Decimal("100") - prop_iva)
-                ) / (Decimal("10000") + (Decimal(str(iva_rate)) * prop_iva))
+                    Decimal(100) * total_item * (Decimal(100) - prop_iva)
+                ) / (Decimal(10000) + (Decimal(str(iva_rate)) * prop_iva))
             else:
-                base_exenta = Decimal("0")
+                base_exenta = Decimal(0)
 
             item = TgCamItem(
                 dCodInt=item_data.get("codigo", ""),
@@ -500,7 +513,7 @@ class RDeBuilder:
                     dPUniProSer=precio,
                     dTotBruOpeItem=total_item,
                     gValorRestaItem=TgValorRestaItem(
-                        dDescItem=Decimal("0"),
+                        dDescItem=Decimal(0),
                         dTotOpeItem=total_item,
                     ),
                 ),
@@ -527,14 +540,14 @@ class RDeBuilder:
             dSub5=Decimal(str(totales.get("totalGravado5", 0))),
             dSub10=Decimal(str(totales.get("totalGravado10", 0))),
             dTotOpe=Decimal(str(totales.get("totalOperacion", 0))),
-            dTotDesc=Decimal("0"),
-            dTotDescGlotem=Decimal("0"),
-            dTotAntItem=Decimal("0"),
-            dTotAnt=Decimal("0"),
-            dPorcDescTotal=Decimal("0"),
-            dDescTotal=Decimal("0"),
-            dAnticipo=Decimal("0"),
-            dRedon=Decimal("0"),
+            dTotDesc=Decimal(0),
+            dTotDescGlotem=Decimal(0),
+            dTotAntItem=Decimal(0),
+            dTotAnt=Decimal(0),
+            dPorcDescTotal=Decimal(0),
+            dDescTotal=Decimal(0),
+            dAnticipo=Decimal(0),
+            dRedon=Decimal(0),
             dTotGralOpe=Decimal(str(totales.get("totalPYG", 0))),
             dIVA5=Decimal(str(totales.get("liquidacionIva5", 0))),
             dIVA10=Decimal(str(totales.get("liquidacionIva10", 0))),

@@ -3,9 +3,11 @@
 from decimal import Decimal
 from unittest.mock import patch
 
+from pysifen.de.bindings.de_v150.de_types_v150 import TdDesTiPagValue
+
 from odoo.tests.common import TransactionCase, tagged
 
-from odoo.addons.l10n_py_edi_sifen.services.rde_builder import RDeBuilder
+from ..services.rde_builder import _TIP_PAGO_CODE, _TIP_PAGO_DESC, RDeBuilder
 
 _CDC = "01800123456001001000000112025011515158482505"
 
@@ -153,13 +155,13 @@ class TestRDeBuilder(TransactionCase):
         data["totales"]["totalExento"] = 30000
         data["totales"]["totalExonerado"] = 70000
         gtotsub = self._build(invoice=data).DE.gTotSub
-        self.assertEqual(gtotsub.dSubExe, Decimal("30000"))
-        self.assertEqual(gtotsub.dSubExo, Decimal("70000"))
+        self.assertEqual(gtotsub.dSubExe, Decimal(30000))
+        self.assertEqual(gtotsub.dSubExo, Decimal(70000))
 
     def test_build_gtotsub_defaults_exonerado_to_zero(self):
         """Sin totalExonerado en los datos, dSubExo debe ser 0."""
         gtotsub = self._build().DE.gTotSub
-        self.assertEqual(gtotsub.dSubExo, Decimal("0"))
+        self.assertEqual(gtotsub.dSubExo, Decimal(0))
 
     def test_build_item_exonerado_base_exenta_zero(self):
         """Item exonerado (ivaTipo=2): dBasExe = 0 (NT13, validación 283).
@@ -183,7 +185,7 @@ class TestRDeBuilder(TransactionCase):
         ]
         item = self._build(invoice=data).DE.gDtipDE.gCamItem[0]
         self.assertEqual(int(item.gCamIVA.iAfecIVA), 2)
-        self.assertEqual(item.gCamIVA.dBasExe, Decimal("0"))
+        self.assertEqual(item.gCamIVA.dBasExe, Decimal(0))
         self.assertEqual(item.gCamIVA.dTasaIVA, 0)
 
     def test_build_item_gravado_parcial_base_exenta_formula(self):
@@ -208,8 +210,69 @@ class TestRDeBuilder(TransactionCase):
         # [100 * 110000 * 50] / [10000 + 500] = 52380.95...
         self.assertEqual(
             item.gCamIVA.dBasExe.quantize(Decimal("0.01")),
-            (Decimal("550000000") / Decimal("10500")).quantize(Decimal("0.01")),
+            (Decimal(550000000) / Decimal(10500)).quantize(Decimal("0.01")),
         )
+
+    def test_payment_type_descriptions_are_literal(self):
+        """Each E606 code keeps its own description, including 12-21 and 99."""
+        expected = {
+            1: "Efectivo",
+            2: "Cheque",
+            3: "Tarjeta de crédito",
+            4: "Tarjeta de débito",
+            5: "Transferencia",
+            6: "Giro",
+            7: "Billetera electrónica",
+            8: "Tarjeta empresarial",
+            9: "Vale",
+            10: "Retención",
+            11: "Pago por anticipo",
+            12: "Valor fiscal",
+            13: "Valor comercial",
+            14: "Compensación",
+            15: "Permuta",
+            16: "Pago bancario",
+            17: "Pago Móvil",
+            18: "Donación",
+            19: "Promoción",
+            20: "Consumo Interno",
+            21: "Pago Electrónico",
+            99: "Otro",
+        }
+        for tipo, text in expected.items():
+            desc = _TIP_PAGO_DESC[tipo]
+            if isinstance(desc, TdDesTiPagValue):
+                desc = desc.value
+            self.assertEqual(desc, text)
+            self.assertEqual(_TIP_PAGO_CODE[tipo].value, tipo)
+
+    def test_build_cash_payment_types(self):
+        """gPaConEIni emits the literal E606 description for every code."""
+        expected = {
+            12: "Valor fiscal",
+            13: "Valor comercial",
+            14: "Compensación",
+            15: "Permuta",
+            16: "Pago bancario",
+            17: "Pago Móvil",
+            18: "Donación",
+            19: "Promoción",
+            20: "Consumo Interno",
+            21: "Pago Electrónico",
+            99: "Otro",
+        }
+        for tipo, text in expected.items():
+            data = self._get_sample_invoice_data()
+            data["condicion"] = {
+                "tipo": 1,
+                "entregas": [{"tipo": tipo, "monto": 200000, "moneda": "PYG"}],
+            }
+            pag = self._build(invoice=data).DE.gDtipDE.gCamCond.gPaConEIni[0]
+            desc = pag.dDesTiPag
+            if isinstance(desc, TdDesTiPagValue):
+                desc = desc.value
+            self.assertEqual(pag.iTiPago.value, tipo)
+            self.assertEqual(desc, text)
 
     def test_build_serializes_to_xml(self):
         """El rDE serializa a XML bien formado con los datos esperados."""
