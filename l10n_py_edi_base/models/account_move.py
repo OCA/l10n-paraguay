@@ -753,6 +753,8 @@ class AccountMove(models.Model):
                         "constanciaNumero": ad.constancia_number,
                     }
                 )
+                if self.l10n_py_afe_constancia_control:
+                    doc_data["constanciaControl"] = self.l10n_py_afe_constancia_control
             docs.append(doc_data)
         return docs
 

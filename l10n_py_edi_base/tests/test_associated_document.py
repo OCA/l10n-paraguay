@@ -163,6 +163,18 @@ class TestAssociatedDocument(TransactionCase):
             }
         )
         self.assertTrue(doc.id)
+        self.move.l10n_py_afe_constancia_control = "AB12-CD3"
+        self.assertEqual(
+            self.move._prepare_associated_documents(),
+            [
+                {
+                    "tipoAsociacion": 3,
+                    "constanciaTipo": 1,
+                    "constanciaNumero": "CONST-2024-001",
+                    "constanciaControl": "AB12-CD3",
+                }
+            ],
+        )
 
     def test_constancia_no_cdc_no_printed(self):
         """F08: Constancia no puede tener CDC ni campos impresos"""
