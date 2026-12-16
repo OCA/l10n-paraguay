@@ -6,6 +6,9 @@
         <field name="model">l10n_py.edi.connector</field>
         <field name="inherit_id" ref="l10n_py_edi_base.view_edi_connector_form" />
         <field name="arch" type="xml">
+            <xpath expr="//button[@name='test_connection']" position="attributes">
+                <attribute name="groups">account.group_account_manager</attribute>
+            </xpath>
             <xpath expr="//group[@name='credentials']" position="inside">
                 <group invisible="provider_type != 'sifen'" string="SIFEN">
                     <field name="l10n_py_idcsc" />
