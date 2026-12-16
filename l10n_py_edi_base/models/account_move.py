@@ -1221,6 +1221,26 @@ class AccountMove(models.Model):
         company = self.company_id
         if not company.l10n_py_ruc:
             errors.append(self.env._("Configure el RUC de la empresa"))
+        # gActEco: cActEco (tcActEco, max 8) and dDesActEco (1..300, mandatory).
+        activity_code = (company.l10n_py_economic_activity_code or "").strip()
+        activity_desc = (company.l10n_py_economic_activity or "").strip()
+        if not activity_code:
+            errors.append(
+                self.env._("Configure el código de actividad económica de la empresa")
+            )
+        elif len(activity_code) > 8:
+            errors.append(
+                self.env._(
+                    "El código de actividad económica (cActEco) admite "
+                    "como máximo 8 caracteres."
+                )
+            )
+        if not activity_desc:
+            errors.append(
+                self.env._(
+                    "Configure la descripción de la actividad económica de la empresa"
+                )
+            )
 
         # Validar datos del cliente (F15)
         partner = self.partner_id
