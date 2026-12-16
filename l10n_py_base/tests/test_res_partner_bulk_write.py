@@ -15,13 +15,13 @@ class TestResPartnerBulkWrite(TransactionCase):
                     "name": "Bulk A",
                     "country_id": cls.country_py.id,
                     "l10n_latam_identification_type_id": cls.it_ruc.id,
-                    "vat": "80012345",
+                    "vat": "80012345-0",
                 },
                 {
                     "name": "Bulk B",
                     "country_id": cls.country_py.id,
                     "l10n_latam_identification_type_id": cls.it_ruc.id,
-                    "vat": "80028061",
+                    "vat": "80028061-0",
                 },
             ]
         )
@@ -45,6 +45,6 @@ class TestResPartnerBulkWrite(TransactionCase):
 
     def test_bulk_write_vat(self):
         """Writing a vat on several partners gives all of them that vat"""
-        (self.partner_a | self.partner_b).write({"vat": "80099999"})
-        self.assertTrue(self.partner_a.vat.startswith("80099999-"))
+        (self.partner_a | self.partner_b).write({"vat": "80099999-1"})
+        self.assertEqual(self.partner_a.vat, "80099999-1")
         self.assertEqual(self.partner_a.vat, self.partner_b.vat)
