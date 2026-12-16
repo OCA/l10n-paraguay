@@ -10,7 +10,13 @@
 
 <!-- /!\ do not modify above this line -->
 
-l10n-paraguay
+Odoo localization for Paraguay.
+
+[![WhatsApp](https://img.shields.io/badge/WhatsApp-Join%20the%20community%20group-25D366?logo=whatsapp&logoColor=white)](https://chat.whatsapp.com/DYQsWvod78nGjsHnP5yMXB)
+
+Questions, reviews and the coordination of the work on this repository happen in
+the WhatsApp group above. Everyone using or contributing to the Paraguayan
+localization is welcome.
 
 <!-- /!\ do not modify below this line -->
 
