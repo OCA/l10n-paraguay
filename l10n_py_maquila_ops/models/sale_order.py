@@ -75,6 +75,20 @@ class SaleOrder(models.Model):
             # confirm: the cap is a company rule, not a permission, so the
             # program and the exports are read with sudo.
             program = order.sudo().l10n_py_maquila_program_id
+            # Art. 18 needs the country to tell a domestic sale from an
+            # export. Guessing (missing country == domestic) leaves those
+            # orders out of the cap sum.
+            if program and not order.partner_id.country_id:
+                raise UserError(
+                    self.env._(
+                        "Cannot confirm maquila order %(order)s: customer "
+                        "%(partner)s has no country. Set the country before "
+                        "confirming so Art. 18 can tell a domestic sale from "
+                        "an export.",
+                        order=order.display_name,
+                        partner=order.partner_id.display_name,
+                    )
+                )
             # Art. 18 caps domestic sales only for the "pura" modality.
             if not (program and py_country and program.maquila_type == "pura"):
                 continue
