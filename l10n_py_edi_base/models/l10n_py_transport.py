@@ -12,7 +12,6 @@ class Transport(models.Model):
     move_id = fields.Many2one(
         "account.move",
         string="Documento",
-        required=True,
         ondelete="cascade",
     )
 
@@ -141,9 +140,19 @@ class Transport(models.Model):
     )
 
     company_id = fields.Many2one(
-        related="move_id.company_id",
-        store=True,
+        "res.company",
+        string="Compañía",
+        default=lambda self: self.env.company,
+        index=True,
     )
+
+    @api.depends("move_id", "move_id.name", "transporter_name")
+    def _compute_display_name(self):
+        for rec in self:
+            parts = [rec.move_id.name, rec.transporter_name]
+            rec.display_name = " - ".join(p for p in parts if p) or rec.env._(
+                "Transporte"
+            )
 
 
 class TransportVehicle(models.Model):
