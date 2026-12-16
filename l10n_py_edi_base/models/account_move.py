@@ -714,13 +714,18 @@ class AccountMove(models.Model):
             "baseGravada10": self.l10n_py_base_10,  # F019
             "totalBaseGravada": self.l10n_py_base_total,  # F020
         }
-        if self.l10n_py_amount_total_pyg is not None:
-            document_data["totales"]["totalPYG"] = self.l10n_py_amount_total_pyg  # F023
-        else:
-            # Fallback: use totalOperacion when currency is PYG
+        # F023 is the document total in guaranies. In PYG that is
+        # totalOperacion itself (`l10n_py_amount_total_pyg` is 0 without a
+        # rate, so `is not None` never used to fall through). A foreign
+        # currency uses the converted total only when a rate exists; without
+        # one the document is refused in `_validate_edi_data` instead of
+        # labelling the foreign amount as totalPYG.
+        if self.currency_id.name == "PYG":
             document_data["totales"]["totalPYG"] = document_data["totales"][
                 "totalOperacion"
             ]
+        elif (self.l10n_py_exchange_rate or 0) > 0:
+            document_data["totales"]["totalPYG"] = self.l10n_py_amount_total_pyg
 
         return document_data
 
@@ -1221,6 +1226,17 @@ class AccountMove(models.Model):
         company = self.company_id
         if not company.l10n_py_ruc:
             errors.append(self.env._("Configure el RUC de la empresa"))
+
+        # F023: only PYG may omit the rate. A foreign total must not be sent
+        # as if it were guaranies.
+        if self.currency_id.name != "PYG" and (self.l10n_py_exchange_rate or 0) <= 0:
+            errors.append(
+                self.env._(
+                    "La moneda extranjera requiere tipo de cambio "
+                    "(l10n_py_exchange_rate) mayor a cero para el total "
+                    "en guaraníes (F023)."
+                )
+            )
 
         # Validar datos del cliente (F15)
         partner = self.partner_id
