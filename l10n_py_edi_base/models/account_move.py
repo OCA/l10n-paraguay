@@ -933,6 +933,23 @@ class AccountMove(models.Model):
                 # en vez del "PROD-False" que salía de un recordset vacío.
                 codigo = f"SERV-{line.id}"
 
+            # SIFEN `dPUniProSer` is the tax-included unit price before the
+            # discount. Derive it from `price_total` (already tax-included and
+            # after the discount) and do not round it to the currency:
+            # `tMontoBase` allows 8 decimals, and currency rounding makes
+            # `(precio - descuento) * cantidad` disagree with `price_total`
+            # (a whole guarani in PYG). `dDescItem` stays 0 when the line has
+            # no discount, so a rounding remainder is never sent as one.
+            quantity = line.quantity or 0.0
+            net_unit = (line.price_total / quantity) if quantity else 0.0
+            discount_rate = (line.discount or 0.0) / 100.0
+            if discount_rate and discount_rate < 1.0:
+                precio_unitario = net_unit / (1.0 - discount_rate)
+                descuento = precio_unitario - net_unit
+            else:
+                precio_unitario = net_unit
+                descuento = 0.0
+
             item = {
                 "codigo": codigo,
                 # Odoo antepone "[CÓDIGO] " al nombre de línea y permite saltos
@@ -954,9 +971,11 @@ class AccountMove(models.Model):
                     else ""
                 )
                 or "",
-                "unidadMedida": 77,  # UNI - Unidad
+                "unidadMedida": line.product_id.l10n_py_unit_code or 77,
                 "cantidad": line.quantity,
-                "precioUnitario": line.price_unit,
+                "precioUnitario": precio_unitario,
+                "descuento": descuento,
+                "totalItem": line.price_total,
                 "cambio": 0,
                 "ivaTipo": iva_type,
                 "ivaBase": prop_iva,
