@@ -1,4 +1,5 @@
 from odoo import Command
+from odoo.exceptions import UserError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
@@ -118,8 +119,6 @@ class TestExportInvoiceLines(TransactionCase):
     def test_line_without_tax_raises(self):
         # Una línea sin ningún impuesto no puede caer en el default gravado
         # 10%: debe fallar explícito en la preparación del DE.
-        from odoo.exceptions import UserError
-
         inv = self.env["account.move"].create(
             {
                 "move_type": "out_invoice",
@@ -201,3 +200,41 @@ class TestExportInvoiceLines(TransactionCase):
             .new({"transport_mode": "3"})
         )
         self.assertEqual(transport.incoterm, "FOB")
+
+    def test_transport_catalog_fields_in_payload(self):
+        inv = self._invoice_with_transport("l10n_py_account.dc_py_nr", "base.py")
+        inv.l10n_py_transport_id.write(
+            {
+                "freight_responsibility": "5",
+                "transporter_name": "Transporte SA",
+                "transporter_nature": "2",
+                "transporter_fiscal_address": "Av. Fiscal 100",
+                "transporter_doc_type": "1",
+                "transporter_doc_number": "1234567",
+                "driver_name": "Juan Chofer",
+                "driver_doc_number": "1111111",
+                "driver_address": "Calle Chofer 10",
+                "agent_name": "Agente PY",
+                "agent_ruc": "80000012",
+                "agent_dv": "3",
+                "agent_address": "Calle Agente 1",
+                "import_dispatch_number": "DESP-1",
+            }
+        )
+        data = inv._prepare_edi_document_data()["transporte"]
+        self.assertEqual(data["responsableFlete"], 5)
+        self.assertEqual(data["numeroDespachoImportacion"], "DESP-1")
+        transporter = data["transportista"]
+        self.assertEqual(transporter["domicilioFiscal"], "Av. Fiscal 100")
+        self.assertEqual(transporter["tipoDocumento"], 1)
+        self.assertEqual(transporter["numeroDocumento"], "1234567")
+        self.assertEqual(transporter["choferDireccion"], "Calle Chofer 10")
+        self.assertEqual(transporter["agente"]["nombre"], "Agente PY")
+        self.assertEqual(transporter["agente"]["direccion"], "Calle Agente 1")
+
+    def test_named_carrier_without_driver_is_rejected(self):
+        inv = self._invoice_with_transport("l10n_py_account.dc_py_nr", "base.py")
+        inv.l10n_py_transport_id.transporter_name = "Transporte SA"
+        with self.assertRaises(UserError) as err:
+            inv._validate_edi_data()
+        self.assertIn("gCamTrans", str(err.exception))

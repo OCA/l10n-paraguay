@@ -125,6 +125,7 @@ class NumberInutilization(models.Model):
                     ("l10n_py_invoice_number", ">=", rec.number_from),
                     ("l10n_py_invoice_number", "<=", rec.number_to),
                     ("state", "=", "posted"),
+                    ("l10n_py_edi_status", "!=", "rejected"),
                 ]
             )
             if used:
@@ -135,6 +136,30 @@ class NumberInutilization(models.Model):
                         count=used,
                     )
                 )
+
+    def _prepare_inutilization_data(self):
+        """Payload for the EDI connector (event TrGeVeInu)."""
+        self.ensure_one()
+        auth = self.authorization_id
+        code = auth.l10n_latam_document_type_id.code
+        try:
+            doc_code = int(code)
+        except (TypeError, ValueError) as err:
+            raise UserError(
+                self.env._(
+                    "El timbrado no tiene un tipo de documento "
+                    "electrónico válido para inutilizar."
+                )
+            ) from err
+        return {
+            "timbrado": auth.name or "",
+            "establecimiento": auth.establishment,
+            "punto": auth.expedition_point,
+            "numeroDesde": str(self.number_from).zfill(7),
+            "numeroHasta": str(self.number_to).zfill(7),
+            "tipoDocumento": doc_code,
+            "motivo": self.motive or "",
+        }
 
     # ============== ACTIONS ==============
 
@@ -156,16 +181,7 @@ class NumberInutilization(models.Model):
                 self.env._("No hay un conector EDI configurado para esta empresa.")
             )
 
-        auth = self.authorization_id
-        data = {
-            "timbrado": auth.name or "",
-            "establecimiento": auth.l10n_py_establishment or "001",
-            "punto": auth.l10n_py_point or "001",
-            "numeroDesde": str(self.number_from).zfill(7),
-            "numeroHasta": str(self.number_to).zfill(7),
-            "tipoDocumento": 1,  # FE por defecto
-            "motivo": self.motive or "",
-        }
+        data = self._prepare_inutilization_data()
 
         try:
             response = connector.inutilize_range(data)

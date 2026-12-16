@@ -971,6 +971,35 @@ class AccountMove(models.Model):
 
         return items
 
+    def _prepare_transporter_payload(self, transport):
+        """Build gCamTrans fields for the EDI connector."""
+        transporter = {
+            "naturaleza": transport.transporter_nature or "1",
+            "nombre": transport.transporter_name,
+            "ruc": transport.transporter_ruc or "",
+            "dv": transport.transporter_dv or "",
+            "choferDocumento": transport.driver_doc_number or "",
+            "choferNombre": transport.driver_name or "",
+        }
+        if transport.transporter_fiscal_address:
+            transporter["domicilioFiscal"] = transport.transporter_fiscal_address
+        if transport.transporter_doc_type:
+            transporter["tipoDocumento"] = int(transport.transporter_doc_type)
+        if transport.transporter_doc_number:
+            transporter["numeroDocumento"] = transport.transporter_doc_number
+        if transport.driver_address:
+            transporter["choferDireccion"] = transport.driver_address
+        if transport.agent_name:
+            agent = {"nombre": transport.agent_name}
+            if transport.agent_ruc:
+                agent["ruc"] = transport.agent_ruc
+            if transport.agent_dv:
+                agent["dv"] = transport.agent_dv
+            if transport.agent_address:
+                agent["direccion"] = transport.agent_address
+            transporter["agente"] = agent
+        return transporter
+
     def _prepare_transport_data(self):
         """Preparar datos de transporte (Grupo G SIFEN)."""
         t = self.l10n_py_transport_id
@@ -1000,16 +1029,10 @@ class AccountMove(models.Model):
                 "ciudad": t.departure_city or 0,
             }
 
-        # Transporter
         if t.transporter_name:
-            data["transportista"] = {
-                "naturaleza": t.transporter_nature or "1",
-                "nombre": t.transporter_name,
-                "ruc": t.transporter_ruc or "",
-                "dv": t.transporter_dv or "",
-                "choferDocumento": t.driver_doc_number or "",
-                "choferNombre": t.driver_name or "",
-            }
+            data["transportista"] = self._prepare_transporter_payload(t)
+        if t.import_dispatch_number:
+            data["numeroDespachoImportacion"] = t.import_dispatch_number
 
         # Vehicles
         if t.vehicle_ids:
@@ -1213,6 +1236,30 @@ class AccountMove(models.Model):
             )
         return errors
 
+    def _gcamtrans_errors(self):
+        """Mandatory gCamTrans values once a carrier name is set."""
+        self.ensure_one()
+        transport = self.l10n_py_transport_id
+        if not transport or not transport.transporter_name:
+            return []
+        missing = []
+        if not transport.transporter_fiscal_address:
+            missing.append(self.env._("domicilio fiscal del transportista"))
+        if not transport.driver_name:
+            missing.append(self.env._("nombre del chofer"))
+        if not transport.driver_doc_number:
+            missing.append(self.env._("documento del chofer"))
+        if not transport.driver_address:
+            missing.append(self.env._("dirección del chofer"))
+        if not missing:
+            return []
+        return [
+            self.env._(
+                "Faltan datos obligatorios del transporte (gCamTrans): %s",
+                ", ".join(missing),
+            )
+        ]
+
     def _validate_edi_data(self):
         """Validar datos antes de enviar a EDI"""
         errors = []
@@ -1249,6 +1296,8 @@ class AccountMove(models.Model):
                     "en Nota de Remisión y en operaciones B2F."
                 )
             )
+
+        errors.extend(self._gcamtrans_errors())
 
         # Validar datos del diario
         journal = self.journal_id
