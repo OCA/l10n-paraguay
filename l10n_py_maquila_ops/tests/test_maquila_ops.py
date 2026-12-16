@@ -57,6 +57,32 @@ class TestMaquilaOps(TransactionCase):
         self.assertEqual(line.qty_consumed, 0.0)
         self.assertEqual(line.qty_remaining, line.quantity)
 
+    def test_expired_admission_keeps_its_fifo_outflow(self):
+        older = self._admission(cert="FIFO-OLD")
+        newer = self._admission(cert="FIFO-NEW")
+        older.action_admit()
+        newer.action_admit()
+        older.state = "expired"
+        location = self.env.ref("l10n_py_maquila_ops.stock_location_maquila_admission")
+        customers = self.env.ref("stock.stock_location_customers")
+        move = self.env["stock.move"].create(
+            {
+                "product_id": self.product.id,
+                "product_uom_qty": 100,
+                "product_uom": self.product.uom_id.id,
+                "location_id": location.id,
+                "location_dest_id": customers.id,
+                "company_id": self.company.id,
+            }
+        )
+        self.env.cr.execute(
+            "UPDATE stock_move SET state = 'done', product_qty = 100 WHERE id = %s",
+            (move.id,),
+        )
+        self.env.invalidate_all()
+        self.assertEqual(older.line_ids.qty_consumed, 100)
+        self.assertEqual(newer.line_ids.qty_consumed, 0)
+
     def test_admission_requires_cnime(self):
         adm = self._admission(cert="")
         adm.cnime_certificate = False
@@ -66,10 +92,10 @@ class TestMaquilaOps(TransactionCase):
     def test_admission_extend_once(self):
         adm = self._admission()
         adm.action_admit()
+        original = adm.date_deadline
         adm.action_extend()
-        self.assertEqual(
-            adm.date_extended, adm.date_deadline + relativedelta(months=12)
-        )
+        self.assertEqual(adm.date_deadline, original + relativedelta(months=12))
+        self.assertEqual(adm.date_extended, adm.date_deadline)
         with self.assertRaises(UserError):
             adm.action_extend()
 
@@ -91,6 +117,7 @@ class TestMaquilaOps(TransactionCase):
         adm.action_admit()
         adm.action_extend()
         self.assertEqual(str(adm.date_extended), "2028-01-15")
+        self.assertEqual(str(adm.date_deadline), "2028-01-15")
 
     def test_art14_container_12_months_from_arrival_no_extension(self):
         adm = self._typed_admission("container_box", date_arrival="2026-03-01")
@@ -168,6 +195,15 @@ class TestMaquilaOps(TransactionCase):
         self.env["l10n_py.maquila.guarantee"]._cron_expire_guarantees()
         self.assertEqual(old.state, "expired")
         self.assertEqual(live.state, "active")
+
+    def test_admission_expiry_cron(self):
+        old = self._typed_admission("raw_material_input", date_admission="2020-01-15")
+        live = self._admission()
+        old.action_admit()
+        live.action_admit()
+        self.env["l10n_py.maquila.admission"]._cron_expire_admissions()
+        self.assertEqual(old.state, "expired")
+        self.assertEqual(live.state, "admitted")
 
     def test_expired_guarantee_cannot_cover_admission(self):
         guar = self._guarantee(

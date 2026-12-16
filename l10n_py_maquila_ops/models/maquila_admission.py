@@ -138,11 +138,14 @@ class MaquilaAdmission(models.Model):
         "date_admission",
         "date_arrival",
         "program_id.benefit_expiry",
+        "date_extended",
     )
     def _compute_date_deadline(self):
         for rec in self:
             deadline = False
-            if rec.good_type == "container_box":
+            if rec.date_extended:
+                deadline = rec.date_extended
+            elif rec.good_type == "container_box":
                 if rec.date_arrival:
                     deadline = rec.date_arrival + relativedelta(months=12)
             elif rec.good_type == "capital_good":
@@ -231,6 +234,20 @@ class MaquilaAdmission(models.Model):
                 raise UserError(self.env._("The admission has no deadline to extend."))
             rec.date_extended = rec.date_deadline + relativedelta(months=12)
 
+    @api.model
+    def _cron_expire_admissions(self):
+        """Mark admitted goods as expired once the legal deadline has passed."""
+        today = fields.Date.context_today(self)
+        expired = self.search(
+            [
+                ("state", "in", ("admitted", "in_production")),
+                ("date_deadline", "!=", False),
+                ("date_deadline", "<", today),
+            ]
+        )
+        expired.write({"state": "expired"})
+        return expired
+
     def action_in_production(self):
         self.write({"state": "in_production"})
 
@@ -297,6 +314,10 @@ class MaquilaAdmissionLine(models.Model):
         admission location, allocated FIFO across the admission lines that
         share the same product and company, ordered by admission date.
 
+        Expired admissions stay in that queue. Dropping them would assign
+        their outflows to a later admission of the same product. Whether an
+        expired admission still holds the guarantee is a separate question.
+
         Done with grouped queries (one per recordset) instead of per-line
         searches to avoid an O(n^2) cost."""
         admission_loc = self.env.ref(
@@ -331,7 +352,7 @@ class MaquilaAdmissionLine(models.Model):
                     (
                         "admission_id.state",
                         "in",
-                        ("admitted", "in_production", "closed"),
+                        ("admitted", "in_production", "closed", "expired"),
                     ),
                 ]
             ).sorted(
