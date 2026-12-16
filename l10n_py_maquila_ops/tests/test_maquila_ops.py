@@ -291,6 +291,156 @@ class TestMaquilaOps(TransactionCase):
         self.assertEqual(move.l10n_py_maquila_program_id, self.program)
         self.assertEqual(len(move.line_ids), 2)
 
+    def _company_account(self, name, code, account_type, reconcile=False):
+        account = self.env["account.account"].search(
+            [
+                ("code", "=", code),
+                ("company_ids", "in", self.company.id),
+            ],
+            limit=1,
+        )
+        if account:
+            return account
+        return self.env["account.account"].create(
+            {
+                "name": name,
+                "code": code,
+                "account_type": account_type,
+                "reconcile": reconcile,
+                "company_ids": [(6, 0, [self.company.id])],
+            }
+        )
+
+    def _company_in_currency(self, currency):
+        if self.company.currency_id == currency:
+            return self.company
+        return self.env["res.company"].create(
+            {"name": f"TUM {currency.name}", "currency_id": currency.id}
+        )
+
+    def _program_for(self, company):
+        if company == self.company:
+            return self.program
+        return self.env["l10n_py.maquila.program"].create(
+            {
+                "name": f"Ops {company.name}",
+                "code": f"RES-BIM-{company.id}",
+                "maquila_type": "pura",
+                "matriz_partner_id": self.matriz.id,
+                "company_id": company.id,
+                "state": "active",
+                "internal_sale_pct": 10.0,
+            }
+        )
+
+    def _convert_posted_pyg(self, company, wizard_currency, rated, rate, price):
+        """Post a PYG invoice and convert the booked total once."""
+        rate_day = fields.Date.from_string("2026-06-15")
+        self.env["res.currency.rate"].search(
+            [
+                ("currency_id", "=", rated.id),
+                ("company_id", "=", company.id),
+                ("name", "=", rate_day),
+            ]
+        ).unlink()
+        self.env["res.currency.rate"].create(
+            {
+                "currency_id": rated.id,
+                "company_id": company.id,
+                "name": rate_day,
+                "rate": rate,
+            }
+        )
+        income = self.env["account.account"].create(
+            {
+                "name": f"TUM Income {company.id}",
+                "code": f"ti{company.id:04d}"[-6:],
+                "account_type": "income",
+                "company_ids": [(6, 0, [company.id])],
+            }
+        )
+        receivable = self.env["account.account"].create(
+            {
+                "name": f"TUM Receivable {company.id}",
+                "code": f"tr{company.id:04d}"[-6:],
+                "account_type": "asset_receivable",
+                "reconcile": True,
+                "company_ids": [(6, 0, [company.id])],
+            }
+        )
+        self.matriz.with_company(company).property_account_receivable_id = receivable
+        program = self._program_for(company)
+        journal = self.env["account.journal"].create(
+            {
+                "name": f"TUM Sales {company.id}",
+                "code": f"T{company.id:04d}"[-5:],
+                "type": "sale",
+                "company_id": company.id,
+            }
+        )
+        invoice = (
+            self.env["account.move"]
+            .with_company(company)
+            .create(
+                {
+                    "move_type": "out_invoice",
+                    "partner_id": self.matriz.id,
+                    "journal_id": journal.id,
+                    "currency_id": self.env.ref("base.PYG").id,
+                    "invoice_date": rate_day,
+                    "l10n_py_maquila_program_id": program.id,
+                    "invoice_line_ids": [
+                        (
+                            0,
+                            0,
+                            {
+                                "name": "Export PYG",
+                                "quantity": 1,
+                                "price_unit": price,
+                                "account_id": income.id,
+                                "tax_ids": [(6, 0, [])],
+                            },
+                        )
+                    ],
+                }
+            )
+        )
+        invoice.action_post()
+        wiz = (
+            self.env["l10n_py.maquila.tum.wizard"]
+            .with_company(company)
+            .create(
+                {
+                    "program_id": program.id,
+                    "period_start": "2026-01-01",
+                    "period_end": "2026-12-31",
+                    "currency_id": wizard_currency.id,
+                }
+            )
+        )
+        wiz.action_compute()
+        self.assertAlmostEqual(wiz.export_invoice_amount, 1000.0)
+        self.assertNotEqual(wiz.export_invoice_amount, invoice.amount_total)
+
+    def test_tum_wizard_converts_pyg_invoice_totals(self):
+        """Posted PYG total, booked at a real rate, converted once."""
+        pyg = self.env.ref("base.PYG")
+        pyg.active = True
+        usd = self.env.ref("base.USD")
+        usd.active = True
+        # Both sides of the company lookup, whichever currency the DB uses.
+        self.assertEqual(
+            self._company_in_currency(self.company.currency_id), self.company
+        )
+        income = self._company_account("TUM Income", "tuminc", "income")
+        self.assertEqual(
+            income, self._company_account("TUM Income", "tuminc", "income")
+        )
+        pyg_company = self._company_in_currency(pyg)
+        usd_company = self._company_in_currency(usd)
+        self._convert_posted_pyg(pyg_company, usd, usd, 0.001, 1_000_000)
+        self._convert_posted_pyg(usd_company, usd, pyg, 7300.0, 7_300_000)
+
     def test_tax_credit_wizard(self):
         _j, exp_acc, pay_acc = self._accounts()
         wiz = self.env["l10n_py.maquila.tax.credit.wizard"].create(
