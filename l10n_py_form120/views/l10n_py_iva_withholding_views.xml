@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_l10n_py_iva_withholding_list" model="ir.ui.view">
+        <field name="name">l10n_py.iva.withholding.list</field>
+        <field name="model">l10n_py.iva.withholding</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="date" />
+                <field name="number" />
+                <field name="partner_id" />
+                <field name="invoice_id" />
+                <field name="amount" />
+                <field name="state" />
+                <field name="currency_id" column_invisible="1" />
+                <field name="company_id" groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+
+    <record id="view_l10n_py_iva_withholding_form" model="ir.ui.view">
+        <field name="name">l10n_py.iva.withholding.form</field>
+        <field name="model">l10n_py.iva.withholding</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button
+                        name="action_post"
+                        type="object"
+                        string="Post"
+                        class="oe_highlight"
+                        invisible="state != 'draft'"
+                    />
+                    <button
+                        name="action_draft"
+                        type="object"
+                        string="Reset to Draft"
+                        invisible="state != 'posted'"
+                    />
+                    <field name="state" widget="statusbar" />
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="number" readonly="state != 'draft'" />
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="partner_id" readonly="state != 'draft'" />
+                            <field name="date" readonly="state != 'draft'" />
+                            <field name="amount" readonly="state != 'draft'" />
+                        </group>
+                        <group>
+                            <field name="invoice_id" readonly="state != 'draft'" />
+                            <field name="move_id" />
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                                readonly="state != 'draft'"
+                            />
+                            <field name="currency_id" invisible="1" />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_l10n_py_iva_withholding_search" model="ir.ui.view">
+        <field name="name">l10n_py.iva.withholding.search</field>
+        <field name="model">l10n_py.iva.withholding</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="number" />
+                <field name="partner_id" />
+                <field name="invoice_id" />
+                <filter
+                    name="posted"
+                    string="Posted"
+                    domain="[('state', '=', 'posted')]"
+                />
+                <filter
+                    name="draft"
+                    string="Draft"
+                    domain="[('state', '=', 'draft')]"
+                />
+            </search>
+        </field>
+    </record>
+</odoo>
