@@ -16,7 +16,17 @@ class City(models.Model):
     l10n_py_code = fields.Char(
         string="Código SET",
         size=4,
-        help=("Código de la ciudad según SET (Subsecretaría de Estado de Tributación)"),
+        help=(
+            "Código de la ciudad (cCiu) del Código de Referencia Geográfica "
+            "del INE, actualizado el 03/Noviembre/2025."
+        ),
+    )
+    l10n_py_district_code = fields.Integer(
+        string="Código Distrito",
+        help=(
+            "Código de distrito (cDis) de la misma tabla. Vacío cuando el "
+            "registro es un barrio de Asunción o el nombre no es unívoco."
+        ),
     )
 
     _l10n_py_code_unique = models.Constraint(
