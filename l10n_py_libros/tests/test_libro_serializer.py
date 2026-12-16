@@ -93,6 +93,14 @@ class TestLibroSerializer(LibroCommonCase):
         self.assertEqual(libro.month, 0)
         libro.write({"obligacion": "956", "month": 6})
         self.assertEqual(libro.month, 0)
+        libro.write({"month": 6})
+        self.assertEqual(libro.month, 0)
+        other = self._create_libro("egresos", obligacion="955", year=2026, month=1)
+        other.write({"month": 3})
+        self.assertEqual(other.month, 3)
+        (libro + other).write({"month": 4})
+        self.assertEqual(libro.month, 0)
+        self.assertEqual(other.month, 4)
 
     def test_separador_csv_e_delimitador_txt(self):
         libro_coma = self._create_libro("egresos", separador="coma")
