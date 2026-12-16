@@ -211,6 +211,28 @@ class TestRDeBuilder(TransactionCase):
             (Decimal("550000000") / Decimal("10500")).quantize(Decimal("0.01")),
         )
 
+    def test_build_associated_constancia(self):
+        """Una constancia (tipo 3) sale en gCamDEAsoc con tipo, número y control."""
+        data = self._get_sample_invoice_data()
+        data["documentosAsociados"] = [
+            {
+                "tipoAsociacion": 3,
+                "constanciaTipo": 2,
+                "constanciaNumero": "12345678901",
+                "constanciaControl": "AB12-CD3",
+            }
+        ]
+        asoc = self._build(invoice=data).DE.gCamDEAsoc[0]
+        self.assertEqual(asoc.iTipDocAso.value, 3)
+        self.assertEqual(asoc.dDesTipDocAso.value, "Constancia Electrónica")
+        self.assertEqual(asoc.iTipCons.value, 2)
+        self.assertEqual(
+            asoc.dDesTipCons.value,
+            "Constancia de microproductores",
+        )
+        self.assertEqual(asoc.dNumCons, "12345678901")
+        self.assertEqual(asoc.dNumControl, "AB12-CD3")
+
     def test_build_serializes_to_xml(self):
         """El rDE serializa a XML bien formado con los datos esperados."""
         from lxml import etree
