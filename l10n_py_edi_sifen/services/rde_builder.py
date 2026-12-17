@@ -24,14 +24,17 @@ from pysifen.de.bindings.de_v150.de_types_v150 import (
     TdDesTiDe,
     TdDesTimp,
     TdDesTiPagValue,
+    TdDesTipCons,
     TdDesTipDocAso,
     TdDesTipEmi,
     TdDesTtrans,
+    TdTipCons,
     TiModTrans,
     TiRespEmiNr,
     TiRespFlete,
     TiTimp,
     TiTiPago,
+    TiTipDocAso,
     TiTtrans,
 )
 from pysifen.de.bindings.de_v150.de_v150 import (
@@ -117,6 +120,12 @@ _AFEC_IVA_DESC = {
 _TIP_DOC_ASO_DESC = {
     1: TdDesTipDocAso.ELECTR_NICO,
     2: TdDesTipDocAso.IMPRESO,
+    3: TdDesTipDocAso.CONSTANCIA_ELECTR_NICA,
+}
+
+_TIP_CONS_DESC = {
+    1: TdDesTipCons.CONSTANCIA_DE_NO_SER_CONTRIBUYENTE,
+    2: TdDesTipCons.CONSTANCIA_DE_MICROPRODUCTORES,
 }
 
 _CURRENCY_MAP = {m.value: m for m in CMondT}
@@ -547,13 +556,19 @@ class RDeBuilder:
     def _build_gCamDEAsoc(self, docs):
         result = []
         for doc in docs:
-            tip_doc_aso = doc.get("tipoAsociacion", 1)
+            tip_doc_aso = int(doc.get("tipoAsociacion", 1))
             cam_asoc = TgCamDeasoc(
-                iTipDocAso=tip_doc_aso,
-                dDesTipDocAso=_TIP_DOC_ASO_DESC.get(
-                    tip_doc_aso, TdDesTipDocAso.ELECTR_NICO
-                ),
+                iTipDocAso=TiTipDocAso(tip_doc_aso),
+                dDesTipDocAso=_TIP_DOC_ASO_DESC[tip_doc_aso],
             )
+            if tip_doc_aso == 3:
+                tip_cons = int(doc["constanciaTipo"])
+                cam_asoc.iTipCons = TdTipCons(tip_cons)
+                cam_asoc.dDesTipCons = _TIP_CONS_DESC[tip_cons]
+                if doc.get("constanciaNumero"):
+                    cam_asoc.dNumCons = doc["constanciaNumero"]
+                if doc.get("constanciaControl"):
+                    cam_asoc.dNumControl = doc["constanciaControl"]
             if doc.get("cdc"):
                 cam_asoc.d_cdcderef = doc["cdc"]
             if doc.get("timbrado"):
