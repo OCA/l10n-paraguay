@@ -14,6 +14,7 @@ class TestResCompany(TransactionCase):
                 "name": "Test Company PY",
                 "country_id": country_py.id,
                 "account_fiscal_country_id": country_py.id,
+                "currency_id": country_py.currency_id.id,
             }
         )
         self.assertTrue(company._localization_use_documents())
