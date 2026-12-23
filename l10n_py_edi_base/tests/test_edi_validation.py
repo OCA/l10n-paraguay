@@ -35,6 +35,7 @@ class TestEDIValidation(TransactionCase):
             {
                 "name": "Test Company EDI",
                 "country_id": cls.country_py.id,
+                "currency_id": cls.country_py.currency_id.id,
                 "l10n_py_ruc": "80009401",
             }
         )
