@@ -801,22 +801,41 @@ class AccountMove(models.Model):
 
         return customer_data
 
+    def _l10n_py_payment_term_lines(self):
+        return (
+            self.line_ids.filtered(lambda line: line.display_type == "payment_term")
+            .filtered("date_maturity")
+            .sorted("date_maturity")
+        )
+
+    def _l10n_py_is_credit(self):
+        """A term due on the invoice date ("Immediate Payment") is still cash."""
+        self.ensure_one()
+        invoice_date = self.invoice_date or self.date or fields.Date.today()
+        if not self.invoice_payment_term_id:
+            # Without a term Odoo sets the creation date as due date
+            created = self.create_date or fields.Datetime.now()
+            invoice_date = max(
+                invoice_date, fields.Datetime.context_timestamp(self, created).date()
+            )
+        return any(
+            line.date_maturity > invoice_date
+            for line in self._l10n_py_payment_term_lines()
+        )
+
     def _prepare_payment_condition(self):
         """Preparar condición de pago."""
+        is_credit = self._l10n_py_is_credit()
         payment_condition: dict = {
             # 1: Contado, 2: Crédito
-            "tipo": 2 if self.invoice_payment_term_id else 1,
+            "tipo": 2 if is_credit else 1,
         }
 
-        if self.invoice_payment_term_id:
+        if is_credit:
             # `account.payment.term.line.days` was removed in 17.0. Odoo already
             # computes the due dates on the move's payment-term lines, so read
             # them from there instead of re-deriving the term arithmetic.
-            term_lines = (
-                self.line_ids.filtered(lambda line: line.display_type == "payment_term")
-                .filtered("date_maturity")
-                .sorted("date_maturity")
-            )
+            term_lines = self._l10n_py_payment_term_lines()
 
             invoice_date = self.invoice_date or self.date or fields.Date.today()
             first_due = term_lines[0].date_maturity if term_lines else invoice_date
@@ -1390,6 +1409,14 @@ class AccountMove(models.Model):
     def action_send_edi(self):
         """Enviar documento a sistema EDI"""
         self.ensure_one()
+
+        if self.state != "posted" or not self.l10n_py_invoice_number:
+            raise UserError(
+                _(
+                    "Solo se pueden enviar a EDI facturas publicadas y con número "
+                    "de documento: el número se asigna al publicar."
+                )
+            )
 
         # Validar datos
         self._validate_edi_data()

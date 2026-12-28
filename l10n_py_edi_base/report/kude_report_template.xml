@@ -251,9 +251,13 @@
                                 style="display: table-cell; width: 35%; padding: 3px 8px;"
                             >
                                 <strong>Cond. Venta: </strong>
-                                <t t-if="doc.invoice_payment_term_id">
+                                <t t-if="doc._l10n_py_is_credit()">
                                     Cr&#233;dito - <span
                                     t-field="doc.invoice_payment_term_id.name"
+                                />
+                                    <span
+                                    t-if="not doc.invoice_payment_term_id"
+                                    t-field="doc.invoice_date_due"
                                 />
                                 </t>
                                 <t t-else="">

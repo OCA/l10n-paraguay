@@ -44,6 +44,21 @@ class TestQRGenerator(TransactionCase):
         # dFeEmiDE y DigestValue van en hexadecimal
         self.assertIn("dFeEmiDE=" + b"2026-06-24T10:30:00".hex(), link)
 
+    def test_official_example(self):
+        """Example of the technical manual v150 (section 13.8.4)."""
+        link = self._build(
+            cdc="01444444017001001001452822017012515873260988",
+            emission_date="2017-01-25T09:35:17",
+            digest_value="yzGYhUx1/XYYzksWB+fPR3Qc50c=",
+            total_operation=300000,
+            total_iva=27272,
+            receptor_ruc="88899990",
+        )
+        self.assertEqual(
+            link.rsplit("&cHashQR=", 1)[1],
+            "97ddbb3c1e7d65af03a70ffe21f2b34846ab1c89e0566c35222086766b7374ed",
+        )
+
     def test_prod_base_url(self):
         """En producción cambia la URL base."""
         link = self._build(is_test=False)
