@@ -334,8 +334,14 @@ class AccountMove(models.Model):
             move.l10n_py_base_5 = base_5
             move.l10n_py_amount_exempt = exempt
             move.l10n_py_amount_exonerado = exonerado
-            move.l10n_py_amount_iva_total = iva_10 + iva_5  # F014
-            move.l10n_py_base_total = base_10 + base_5  # F020
+            # The rates are shown rounded, and the total has to be their sum
+            currency = move.currency_id or move.company_id.currency_id
+            move.l10n_py_amount_iva_total = currency.round(iva_10) + currency.round(
+                iva_5
+            )  # F014
+            move.l10n_py_base_total = currency.round(base_10) + currency.round(
+                base_5
+            )  # F020
             move.l10n_py_total_operation = (
                 exempt + exonerado + subtotal_5 + subtotal_10
             )  # F008
