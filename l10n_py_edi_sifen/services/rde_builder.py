@@ -34,8 +34,8 @@ from pysifen.de.bindings.de_v150.de_types_v150 import (
     TiTiPago,
     TiTtrans,
 )
+from pysifen.de.bindings.de_v150.de_v150 import RDe as PysifenRDe
 from pysifen.de.bindings.de_v150.de_v150 import (
-    RDe,
     TDe,
     TgActEco,
     TgCamAe,
@@ -72,7 +72,18 @@ from pysifen.de.bindings.de_v150.xmldsig_core_schema import (
     SignedInfo,
 )
 
+from .units import DEFAULT_UNIT_CODE, UNIT_DESCRIPTIONS
+
 _logger = logging.getLogger(__name__)
+
+
+class RDe(PysifenRDe):
+    """The pysifen root binding has no namespace, so it renders ``xmlns=""``."""
+
+    class Meta:
+        name = "rDE"
+        namespace = "http://ekuatia.set.gov.py/sifen/xsd"
+
 
 # === Lookup tables for SIFEN description enums ===
 
@@ -148,6 +159,11 @@ _TIP_TRANS_DESC = {
     1: TdDesTtrans.PROPIO,
     2: TdDesTtrans.TERCERO,
 }
+
+
+def _round_amount(amount):
+    """Round to the 8 decimals that tMontoBase allows."""
+    return round(Decimal(amount), 8)
 
 
 def _get_currency_enum(currency_name):
@@ -253,7 +269,7 @@ class RDeBuilder:
         )
 
         tip_tra = self.data.get("tipoTransaccion")
-        if tip_tra:
+        if tip_tra and self.data.get("tipoDocumento", 1) in (1, 4):
             ope_com.iTipTra = tip_tra
 
         if currency_name != "PYG":
@@ -362,6 +378,14 @@ class RDeBuilder:
                 iRespEmiNR=TiRespEmiNr.VALUE_1,
             )
 
+        # SIFEN rejects gCamCond on any other document type (1501)
+        if doc_type in (1, 4):
+            dtip.gCamCond = self._build_gCamCond()
+
+        dtip.gCamItem = self._build_gCamItems()
+        return dtip
+
+    def _build_gCamCond(self):
         cond = self.data.get("condicion", {})
         cond_ope = cond.get("tipo", 1)
         cam_cond = TgCamCond(
@@ -372,10 +396,7 @@ class RDeBuilder:
             cam_cond.gPaConEIni = self._build_gPaConEIni(cond)
         elif cond_ope == 2:
             cam_cond.gPagCred = self._build_gPagCred(cond)
-        dtip.gCamCond = cam_cond
-
-        dtip.gCamItem = self._build_gCamItems()
-        return dtip
+        return cam_cond
 
     def _build_gPaConEIni(self, cond):
         entregas = cond.get("entregas", [])
@@ -404,8 +425,10 @@ class RDeBuilder:
             iCondCred=TgPagCredICondCred(tipo_cred),
             dDCondCred=(TdDcondCred.PLAZO if tipo_cred == 1 else TdDcondCred.CUOTA),
         )
-        if credito.get("plazo"):
-            pag_cred.dPlazoCre = credito["plazo"]
+        # dPlazoCre only for a term; dCuotas and gCuotas only for instalments
+        if tipo_cred == 1:
+            pag_cred.dPlazoCre = credito.get("plazo")
+            return pag_cred
         if credito.get("cuotas"):
             pag_cred.dCuotas = credito["cuotas"]
         cuotas_list = []
@@ -474,7 +497,13 @@ class RDeBuilder:
             liquidacion_iva = Decimal(str(item_data.get("liquidacionIva", 0)))
             precio = Decimal(str(item_data.get("precioUnitario", 0)))
             cantidad = Decimal(str(item_data.get("cantidad", 1)))
-            total_item = precio * cantidad
+            descuento = Decimal(str(item_data.get("descuento", 0)))
+            total_bruto = _round_amount(precio * cantidad)
+            total_item = item_data.get("totalItem")
+            if total_item is None:
+                total_item = _round_amount((precio - descuento) * cantidad)
+            total_item = Decimal(str(total_item))
+            unidad = item_data.get("unidadMedida") or DEFAULT_UNIT_CODE
             # NT N° 13 al MT v150 (E737, validación 283 / código 1921):
             # dBasExe = 0 si E731 = 1, 2 o 3; solo el Gravado Parcial (4)
             # lleva base exenta, por la fórmula oficial. Exento/exonerado
@@ -490,14 +519,19 @@ class RDeBuilder:
             item = TgCamItem(
                 dCodInt=item_data.get("codigo", ""),
                 dDesProSer=item_data.get("descripcion", ""),
-                cUniMed=item_data.get("unidadMedida", 77),
-                dDesUniMed="UNI",
+                cUniMed=unidad,
+                dDesUniMed=UNIT_DESCRIPTIONS.get(unidad, ""),
                 dCantProSer=cantidad,
                 gValorItem=TgValorItem(
                     dPUniProSer=precio,
-                    dTotBruOpeItem=total_item,
+                    dTotBruOpeItem=total_bruto,
                     gValorRestaItem=TgValorRestaItem(
-                        dDescItem=Decimal("0"),
+                        dDescItem=descuento,
+                        dPorcDesIt=(
+                            _round_amount(descuento * 100 / precio)
+                            if descuento
+                            else None
+                        ),
                         dTotOpeItem=total_item,
                     ),
                 ),
@@ -518,21 +552,28 @@ class RDeBuilder:
 
     def _build_gTotSub(self):
         totales = self.data.get("totales", {})
-        return TgTotSub(
+        total_descuento = _round_amount(
+            sum(
+                Decimal(str(item.get("descuento", 0)))
+                * Decimal(str(item.get("cantidad", 1)))
+                for item in self.data.get("items", [])
+            )
+        )
+        tot_sub = TgTotSub(
             dSubExe=Decimal(str(totales.get("totalExento", 0))),
             dSubExo=Decimal(str(totales.get("totalExonerado", 0))),
             dSub5=Decimal(str(totales.get("totalGravado5", 0))),
             dSub10=Decimal(str(totales.get("totalGravado10", 0))),
             dTotOpe=Decimal(str(totales.get("totalOperacion", 0))),
-            dTotDesc=Decimal("0"),
+            dTotDesc=total_descuento,
             dTotDescGlotem=Decimal("0"),
             dTotAntItem=Decimal("0"),
             dTotAnt=Decimal("0"),
             dPorcDescTotal=Decimal("0"),
-            dDescTotal=Decimal("0"),
+            dDescTotal=total_descuento,
             dAnticipo=Decimal("0"),
             dRedon=Decimal("0"),
-            dTotGralOpe=Decimal(str(totales.get("totalPYG", 0))),
+            dTotGralOpe=Decimal(str(totales.get("totalOperacion", 0))),
             dIVA5=Decimal(str(totales.get("liquidacionIva5", 0))),
             dIVA10=Decimal(str(totales.get("liquidacionIva10", 0))),
             dTotIVA=Decimal(str(totales.get("totalIva", 0))),
@@ -540,6 +581,10 @@ class RDeBuilder:
             dBaseGrav10=Decimal(str(totales.get("baseGravada10", 0))),
             dTBasGraIVA=Decimal(str(totales.get("totalBaseGravada", 0))),
         )
+        # F023 must not be sent in guaranies
+        if self.data.get("moneda", "PYG") != "PYG" and totales.get("totalPYG"):
+            tot_sub.dTotalGs = Decimal(str(totales["totalPYG"]))
+        return tot_sub
 
     def _build_gCamDEAsoc(self, docs):
         result = []
@@ -552,7 +597,7 @@ class RDeBuilder:
                 ),
             )
             if doc.get("cdc"):
-                cam_asoc.d_cdcderef = doc["cdc"]
+                cam_asoc.dCdCDERef = doc["cdc"]
             if doc.get("timbrado"):
                 cam_asoc.dNumTim = doc["timbrado"]
             result.append(cam_asoc)
