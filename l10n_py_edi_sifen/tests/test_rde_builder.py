@@ -1,7 +1,11 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import patch
+
+import pysifen
+from lxml import etree
 
 from odoo.tests.common import TransactionCase, tagged
 
@@ -213,7 +217,6 @@ class TestRDeBuilder(TransactionCase):
 
     def test_build_serializes_to_xml(self):
         """El rDE serializa a XML bien formado con los datos esperados."""
-        from lxml import etree
         from xsdata.formats.dataclass.serializers import XmlSerializer
 
         xml = XmlSerializer().render(self._build())
@@ -222,3 +225,85 @@ class TestRDeBuilder(TransactionCase):
         self.assertIn("80012345", xml)
         self.assertIn("PROD-001", xml)
         self.assertIn("Producto Test", xml)
+
+    def test_rendered_xml_matches_the_schema(self):
+        """Everything but the signature and the QR, which are added afterwards."""
+        company = dict(
+            self._get_sample_company_data(),
+            actividadEconomicaCodigo="46900",
+            departamentoDescripcion="CENTRAL",
+            ciudadDescripcion="AREGUA",
+        )
+        invoice = dict(
+            self._get_sample_invoice_data(),
+            timbrado="12345678",
+            timbradoFechaInicio="2025-01-01",
+        )
+        xml = self.env["l10n_py.edi.connector"]._sifen_serialize_rde(
+            self._build(invoice=invoice, company=company)
+        )
+        self.assertNotIn('xmlns=""', xml)
+        xsd = Path(pysifen.__file__).parent / "de/schemas/v150/siRecepDE_v150.xsd"
+        schema = etree.XMLSchema(etree.parse(str(xsd)))
+        self.assertFalse(schema.validate(etree.fromstring(xml.encode())))
+        errors = [error.message for error in schema.error_log]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("Expected is ( {http://www.w3.org/2000/09/xmldsig#}", errors[0])
+
+    def test_build_credit_note(self):
+        """No payment condition (1501) and the CDC of the original document."""
+        data = self._get_sample_invoice_data()
+        data["tipoDocumento"] = 5
+        data["documentosAsociados"] = [{"tipo": 1, "cdc": _CDC}]
+        de = self._build(invoice=data).DE
+        self.assertIsNone(de.gDtipDE.gCamCond)
+        self.assertIsNone(de.gDatGralOpe.gOpeCom.iTipTra)
+        self.assertEqual(de.gCamDEAsoc[0].dCdCDERef, _CDC)
+
+    def test_build_term_or_instalments(self):
+        """SIFEN rejects a term together with its instalments (1706, 1751)."""
+        data = self._get_sample_invoice_data()
+        credito = {
+            "tipo": 1,
+            "plazo": "30 días",
+            "cuotas": 1,
+            "infoCuotas": [
+                {"moneda": "PYG", "monto": 200000, "vencimiento": "2025-02-14"}
+            ],
+        }
+        data["condicion"] = {"tipo": 2, "credito": credito}
+        cred = self._build(invoice=data).DE.gDtipDE.gCamCond.gPagCred
+        self.assertEqual(cred.dPlazoCre, "30 días")
+        self.assertFalse(cred.dCuotas or cred.gCuotas)
+
+        credito.update(tipo=2, cuotas=2, infoCuotas=credito["infoCuotas"] * 2)
+        cred = self._build(invoice=data).DE.gDtipDE.gCamCond.gPagCred
+        self.assertFalse(cred.dPlazoCre)
+        self.assertEqual((cred.dCuotas, len(cred.gCuotas)), (2, 2))
+
+    def test_build_item_discount_and_unit(self):
+        data = self._get_sample_invoice_data()
+        data["items"][0].update(unidadMedida=83, descuento=10000)
+        de = self._build(invoice=data).DE
+        item = de.gDtipDE.gCamItem[0]
+        self.assertEqual((item.cUniMed, item.dDesUniMed), (83, "kg"))
+        value = item.gValorItem
+        self.assertEqual(value.dTotBruOpeItem, 200000)
+        self.assertEqual(value.gValorRestaItem.dDescItem, 10000)
+        self.assertEqual(value.gValorRestaItem.dPorcDesIt, 10)
+        self.assertEqual(value.gValorRestaItem.dTotOpeItem, 180000)
+        self.assertEqual(de.gTotSub.dTotDesc, 20000)
+        self.assertEqual(de.gTotSub.dDescTotal, 20000)
+
+    def test_build_totals_by_currency(self):
+        """The total in guaranies only goes in foreign currency documents."""
+        data = self._get_sample_invoice_data()
+        data["totales"]["totalPYG"] = 1460000000
+        gtotsub = self._build(invoice=data).DE.gTotSub
+        self.assertEqual(gtotsub.dTotGralOpe, 200000)
+        self.assertIsNone(gtotsub.dTotalGs)
+
+        data.update(moneda="USD", tipoCambio=7300)
+        gtotsub = self._build(invoice=data).DE.gTotSub
+        self.assertEqual(gtotsub.dTotGralOpe, 200000)
+        self.assertEqual(gtotsub.dTotalGs, 1460000000)
