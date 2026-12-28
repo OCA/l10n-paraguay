@@ -250,6 +250,59 @@ class TestRDeBuilder(TransactionCase):
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("Expected is ( {http://www.w3.org/2000/09/xmldsig#}", errors[0])
 
+    def test_build_codes_with_description(self):
+        data = dict(self._get_sample_invoice_data(), tipoTransaccion=9)
+        data["cliente"].update(
+            departamento=15,
+            departamentoDescripcion="PTE. HAYES",
+            ciudad=1,
+            ciudadDescripcion="BENJAMIN ACEVAL",
+            pais="USA",
+            paisDescripcion="United States",
+        )
+        data["moneda"] = "USD"
+        general = self._build(invoice=data).DE.gDatGralOpe
+        self.assertEqual(general.gOpeCom.dDesTipTra.value, "Anticipo")
+        self.assertEqual(general.gDatRec.dDesDepRec, "PTE. HAYES")
+        self.assertEqual(general.gDatRec.dDesCiuRec, "BENJAMIN ACEVAL")
+        self.assertEqual(general.gDatRec.dDesPaisRe, "Estados Unidos de América")
+        self.assertEqual(general.gOpeCom.dDesMoneOpe, "US Dollar")
+
+    def test_build_receiver_identity(self):
+        """RUC for taxpayers, document for the others, also foreign ones."""
+        data = self._get_sample_invoice_data()
+        customer = data["cliente"]
+        customer.update(
+            tipoContribuyente="2", documentoTipo=1, documentoNumero="1234567"
+        )
+        rec = self._build(invoice=data).DE.gDatGralOpe.gDatRec
+        self.assertEqual((rec.dRucRec, rec.iTiContRec), ("12345678", "2"))
+        self.assertFalse(rec.iTipIDRec or rec.dNumIDRec)
+        customer.update(naturalezaReceptor="2", tipoOperacion="2")
+        rec = self._build(invoice=data).DE.gDatGralOpe.gDatRec
+        self.assertEqual((rec.iTipIDRec, rec.dNumIDRec), ("1", "1234567"))
+        self.assertFalse(rec.dRucRec or rec.iTiContRec)
+        customer.update(naturalezaReceptor="1", tipoOperacion="4", pais="USA")
+        rec = self._build(invoice=data).DE.gDatGralOpe.gDatRec
+        self.assertEqual(rec.iNatRec, "2")
+        self.assertEqual((rec.iTipIDRec, rec.dNumIDRec), ("1", "1234567"))
+        self.assertFalse(rec.dRucRec or rec.iTiContRec)
+
+    def test_build_receiver_address(self):
+        """Number, department and city go with the address, or nothing goes."""
+        data = self._get_sample_invoice_data()
+        receiver = self._build(invoice=data).DE.gDatGralOpe.gDatRec
+        self.assertFalse(receiver.dDirRec or receiver.dNumCasRec)
+        data["cliente"].update(departamento=1, ciudad=1)
+        receiver = self._build(invoice=data).DE.gDatGralOpe.gDatRec
+        self.assertEqual(receiver.dDirRec, "Calle Test 123")
+        self.assertEqual((receiver.dNumCasRec, receiver.cDepRec), (123, 1))
+        # A foreign customer must have an address, without department nor city
+        data["cliente"].update(tipoOperacion="4", pais="ARG", numeroCasa="")
+        receiver = self._build(invoice=data).DE.gDatGralOpe.gDatRec
+        self.assertEqual((receiver.dDirRec, receiver.dNumCasRec), ("Calle Test 123", 0))
+        self.assertFalse(receiver.cDepRec or receiver.cCiuRec)
+
     def test_build_credit_note(self):
         """No payment condition (1501) and the CDC of the original document."""
         data = self._get_sample_invoice_data()
