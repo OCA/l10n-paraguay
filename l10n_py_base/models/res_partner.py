@@ -39,7 +39,7 @@ class ResPartner(models.Model):
     l10n_py_ruc_dv = fields.Char(
         string="DV",
         size=1,
-        compute="_compute_l10n_py_ruc_fields",
+        compute="_compute_l10n_py_ruc_dv",
         store=True,
         help="Dígito verificador del RUC",
     )
@@ -118,7 +118,7 @@ class ResPartner(models.Model):
 
     @api.depends("vat", "l10n_latam_identification_type_id")
     def _compute_l10n_py_ruc_fields(self):
-        """Compute l10n_py_ruc and l10n_py_ruc_dv from vat field."""
+        """Compute l10n_py_ruc from vat field."""
         ruc_type = self.env.ref("l10n_py_base.it_ruc", raise_if_not_found=False)
         for partner in self:
             if (
@@ -130,16 +130,23 @@ class ResPartner(models.Model):
                 if "-" in vat_clean:
                     parts = vat_clean.split("-", 1)
                     partner.l10n_py_ruc = parts[0]
-                    partner.l10n_py_ruc_dv = parts[1]
                 else:
                     ruc_num = "".join(c for c in vat_clean if c.isdigit())
                     partner.l10n_py_ruc = ruc_num
-                    partner.l10n_py_ruc_dv = str(
-                        RUCValidator._calculate_check_digit(ruc_num)
-                    )
             else:
                 partner.l10n_py_ruc = False
-                partner.l10n_py_ruc_dv = False
+
+    @api.depends("vat", "l10n_latam_identification_type_id")
+    def _compute_l10n_py_ruc_dv(self):
+        """Apart from l10n_py_ruc: writing the RUC kept the previous check digit."""
+        ruc_type = self.env.ref("l10n_py_base.it_ruc", raise_if_not_found=False)
+        for partner in self:
+            is_ruc = ruc_type and partner.l10n_latam_identification_type_id == ruc_type
+            number, _sep, digit = (partner.vat or "").strip().partition("-")
+            if is_ruc and number and not digit:
+                number = "".join(c for c in number if c.isdigit())
+                digit = str(RUCValidator._calculate_check_digit(number))
+            partner.l10n_py_ruc_dv = digit if is_ruc else False
 
     def _inverse_l10n_py_ruc(self):
         """When l10n_py_ruc is written directly, sync to vat field."""
