@@ -86,6 +86,15 @@ class TestPaymentCondition(TransactionCase):
         self.assertIn("entregas", condition)
         self.assertNotIn("credito", condition)
 
+    def test_due_date_without_term(self):
+        """A due date set by hand is a credit too."""
+        move = self._make_invoice()
+        move.invoice_date = fields.Date.today()
+        move.invoice_date_due = fields.Date.add(fields.Date.today(), days=30)
+        condition = move._prepare_payment_condition()
+        self.assertEqual(condition["tipo"], 2)
+        self.assertEqual(condition["credito"]["plazo"], "30 días")
+
     def test_single_instalment(self):
         """Un solo vencimiento: tipo 1 (plazo), plazo de 30 días."""
         condition = self._make_invoice(self.term_one)._prepare_payment_condition()

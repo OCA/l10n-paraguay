@@ -33,6 +33,20 @@ class TestCDCGeneration(TransactionCase):
         """CDC tiene 44 dígitos"""
         self.assertEqual(len(self._generate()), 44)
 
+    def test_official_example(self):
+        """Example of the technical manual v150 (section 13.8.4)."""
+        self.assertEqual(
+            self._generate(
+                ruc="44444401",
+                dv="7",
+                sequence=14528,
+                taxpayer_type=2,
+                emission_date=datetime(2017, 1, 25, 9, 35, 17),
+                security_code="587326098",
+            ),
+            "01444444017001001001452822017012515873260988",
+        )
+
     def test_cdc_only_digits(self):
         """CDC contiene solo dígitos"""
         self.assertTrue(self._generate().isdigit())

@@ -6,3 +6,4 @@ python-stdnum
 qrcode
 requests
 sifen
+signxml

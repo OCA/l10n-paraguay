@@ -3,7 +3,12 @@
 import logging
 import re
 from datetime import datetime
+from importlib.metadata import version
+from zoneinfo import ZoneInfo
 
+from cryptography.hazmat.primitives.serialization import Encoding, pkcs12
+from lxml import etree
+from pysifen.de.bindings.de_v150.departamentos_v141 import TDesDepartamento
 from pysifen.de.bindings.v150.evento_types_v150 import TiTiDeev
 from pysifen.de.bindings.v150.evento_v150 import (
     TgGroupEvt,
@@ -22,11 +27,14 @@ from pysifen.de.bindings.v150.xmldsig_core_schema import (
 )
 from pysifen.transmissao import ConsultaSIFEN, TransmissaoDE, TransmissaoEvento
 from pysifen.transmissao.config import PRODUCCION, TEST
+from signxml import CanonicalizationMethod as C14nMethod
+from signxml import SignatureReference, XMLSigner, methods, namespaces
 from xsdata.formats.dataclass.serializers import XmlSerializer
 from xsdata.formats.dataclass.serializers.config import SerializerConfig
 
 from odoo import _, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import parse_version
 
 from odoo.addons.l10n_py_edi_base.services.cdc_generator import CDCGenerator
 from odoo.addons.l10n_py_edi_base.services.qr_generator import QRGenerator
@@ -38,6 +46,11 @@ _logger = logging.getLogger(__name__)
 # Namespace del SIFEN. El rDE debe ir en el namespace POR DEFECTO (sin prefijo);
 # de lo contrario el SET rechaza con "[0100] XML con Prefijo no reconocido".
 _SIFEN_NS = "http://ekuatia.set.gov.py/sifen/xsd"
+
+# Departments whose SIFEN name (dDesDepEmi) is not the name of the state
+_DEPARTMENT_NAMES = {"ASUNCION": "CAPITAL", "PRESIDENTE HAYES": "PTE. HAYES"}
+# The codes 15 to 18 of the states are not the ones of SIFEN
+_DEPARTMENT_CODES = {name.value: code for code, name in enumerate(TDesDepartamento, 1)}
 
 # Map document type code → TiTiDeev enum for inutilization events
 _DOC_TYPE_TO_EVENTO = {
@@ -122,7 +135,7 @@ class EDIConnector(models.Model):
         try:
             # 1) Serializar (namespace por defecto) y firmar el DE.
             xml_de = self._sifen_serialize_rde(rde)
-            signed_xml = transmissao._sign_xml(xml_de, rde.DE.Id)
+            signed_xml = self._sifen_sign_rde(xml_de, rde.DE.Id)
             # 2) Construir el dCarQR a partir del XML firmado e inyectarlo.
             qr_link = self._sifen_qr_link_from_signed(signed_xml)
             if qr_link:
@@ -201,8 +214,6 @@ class EDIConnector(models.Model):
 
     def _sifen_build_recibe_response(self, raw, cdc, signed_xml, qr_link):
         """Parsea la respuesta rRetEnviDe/rProtDE y arma el dict estándar."""
-        from lxml import etree
-
         root = etree.fromstring(raw)
 
         def text(name):
@@ -248,8 +259,6 @@ class EDIConnector(models.Model):
         Lee exactamente los mismos campos que la librería oficial de la SET
         (facturacionelectronicapy-qrgen), garantizando paridad con el documento.
         """
-        from lxml import etree
-
         root = etree.fromstring(signed_xml.encode("utf-8"))
 
         def first(name):
@@ -309,11 +318,45 @@ class EDIConnector(models.Model):
         """Firma el DE y devuelve el enlace dCarQR (usado por la previsualización)."""
         try:
             xml_de = self._sifen_serialize_rde(rde)
-            signed_xml = transmissao._sign_xml(xml_de, rde.DE.Id)
+            signed_xml = self._sifen_sign_rde(xml_de, rde.DE.Id)
         except Exception as exc:
             _logger.warning("No se pudo firmar el DE para el QR: %s", exc)
             return False
         return self._sifen_qr_link_from_signed(signed_xml)
+
+    def _sifen_sign_rde(self, xml_de, doc_id):
+        """Sign the DE with ``<Signature xmlns="...xmldsig#">``.
+
+        SIFEN forbids namespace prefixes (0106) and pysifen signs with ``ds:``.
+        The prefix is part of what is signed, so it can't be removed afterwards.
+        """
+        pkcs12_data, password = self._sifen_get_pkcs12()
+        key, certificate, _chain = pkcs12.load_key_and_certificates(
+            pkcs12_data, password.encode()
+        )
+        signer = XMLSigner(
+            method=methods.enveloped,
+            signature_algorithm="rsa-sha256",
+            digest_algorithm="sha256",
+            c14n_algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315",
+        )
+        signer.namespaces = {None: namespaces.ds}
+        # Old signxml signs an xmlns that is not in the document
+        if parse_version(version("signxml")) < parse_version("5"):
+            signer.excise_empty_xmlns_declarations = True
+        signed = signer.sign(
+            etree.fromstring(xml_de.encode()),
+            key=key,
+            cert=certificate.public_bytes(Encoding.PEM).decode(),
+            # The manual asks for another algorithm in the Transform (0140)
+            reference_uri=[
+                SignatureReference(
+                    URI=f"#{doc_id}",
+                    c14n_method=C14nMethod.EXCLUSIVE_XML_CANONICALIZATION_1_0,
+                )
+            ],
+        )
+        return etree.tostring(signed, encoding="unicode")
 
     def _sifen_serialize_rde(self, rde):
         """Serializa el rDE con el namespace SIFEN POR DEFECTO (sin prefijo).
@@ -564,6 +607,23 @@ class EDIConnector(models.Model):
             emission_type=tipo_emision,
             security_code=cod_seg,
         )
+        customer = dict(invoice_data.get("cliente") or {})
+        if customer.get("departamento"):
+            code, name = self._sifen_department(
+                customer["departamento"], customer.get("departamentoDescripcion")
+            )
+            customer.update(departamento=code, departamentoDescripcion=name)
+        if customer.get("ciudad"):
+            customer["ciudadDescripcion"] = self._sifen_norm(
+                customer.get("ciudadDescripcion")
+            )
+        # The term to transmit counts from the signature, not from the invoice date
+        signed_at = datetime.now(ZoneInfo("America/Asuncion"))
+        invoice_data = dict(
+            invoice_data,
+            cliente=customer,
+            fechaFirma=signed_at.strftime("%Y-%m-%dT%H:%M:%S"),
+        )
         return RDeBuilder(invoice_data, company_data, cdc).build()
 
     @staticmethod
@@ -580,6 +640,12 @@ class EDIConnector(models.Model):
         nfkd = unicodedata.normalize("NFKD", str(text))
         return "".join(c for c in nfkd if not unicodedata.combining(c)).upper().strip()
 
+    def _sifen_department(self, code, name):
+        """Code and name of the department in the SIFEN catalog."""
+        name = self._sifen_norm(name)
+        name = _DEPARTMENT_NAMES.get(name, name)
+        return _DEPARTMENT_CODES.get(name, code), name
+
     def _sifen_prepare_company_data(self):
         """Prepare company data dict for RDeBuilder."""
         company = self.company_id
@@ -587,23 +653,26 @@ class EDIConnector(models.Model):
         # cDisEmi es opcional (minOccurs=0): si no hay distrito válido, se omite.
         distrito = company.l10n_py_district_code or None
         phone = "".join(filter(str.isdigit, partner.phone or ""))
+        department_code, department = self._sifen_department(
+            company.l10n_py_department_code or 1, partner.state_id.name
+        )
         return {
             "ruc": company.l10n_py_ruc,
             "dv": company.l10n_py_dv,
             "tipoContribuyente": "2" if partner.is_company else "1",
             "razonSocial": company.name,
             "nombreFantasia": company.l10n_py_trade_name or company.name,
-            "actividadEconomicaCodigo": (company.l10n_py_economic_activity_code or ""),
+            "actividadEconomicaCodigo": (
+                company.l10n_py_economic_activity_code or ""
+            ).strip(),
             "actividadEconomica": company.l10n_py_economic_activity or "",
             "direccion": partner.street or "",
             "numeroCasa": (
                 partner.street_number if hasattr(partner, "street_number") else "0"
             )
             or "0",
-            "departamento": company.l10n_py_department_code or 1,
-            "departamentoDescripcion": self._sifen_norm(
-                partner.state_id.name if partner.state_id else ""
-            ),
+            "departamento": department_code,
+            "departamentoDescripcion": department,
             "distrito": distrito,
             "ciudad": company.l10n_py_city_code or "",
             "ciudadDescripcion": self._sifen_norm(partner.city or ""),

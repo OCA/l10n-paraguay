@@ -12,7 +12,13 @@ class TestFiscalPositionExport(TransactionCase):
         fp = (
             self.env["account.fiscal.position"]
             .with_company(company)
-            .search([("name", "=", "Ventas - Exportación")], limit=1)
+            .search(
+                [
+                    ("company_id", "=", company.id),
+                    ("name", "=", "Ventas - Exportación"),
+                ],
+                limit=1,
+            )
         )
         self.assertTrue(fp, "FP de exportación debe existir")
         self.assertTrue(
@@ -22,7 +28,14 @@ class TestFiscalPositionExport(TransactionCase):
         vat10 = (
             self.env["account.tax"]
             .with_company(company)
-            .search([("type_tax_use", "=", "sale"), ("amount", "=", 10)], limit=1)
+            .search(
+                [
+                    ("company_id", "=", company.id),
+                    ("type_tax_use", "=", "sale"),
+                    ("amount", "=", 10),
+                ],
+                limit=1,
+            )
         )
         mapped = fp.map_tax(vat10)
         self.assertEqual(

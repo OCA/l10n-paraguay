@@ -88,6 +88,24 @@ class TestResPartner(TransactionCase):
         self.assertFalse(partner.l10n_py_ruc)
         self.assertFalse(partner.l10n_py_ruc_dv)
 
+    def test_ruc_dv_follows_ruc(self):
+        """Writing the RUC, alone or with the vat, updates its check digit."""
+        partner = self.env["res.partner"].create(
+            {
+                "name": "Test RUC Update",
+                "country_id": self.env.ref("base.py").id,
+                "l10n_latam_identification_type_id": self.env.ref(
+                    "l10n_py_base.it_ruc"
+                ).id,
+                "vat": "80009401-8",
+            }
+        )
+        self.assertEqual(partner.l10n_py_ruc_dv, "8")
+        partner.write({"l10n_py_ruc": "80012345"})
+        self.assertEqual(partner.l10n_py_ruc_dv, "0")
+        partner.write({"vat": "80009401-8", "l10n_py_ruc": "80009401"})
+        self.assertEqual(partner.l10n_py_ruc_dv, "8")
+
     def test_ruc_dv_empty_when_no_vat(self):
         """DV debe estar vacío si no hay vat"""
         partner = self.Partner.create(

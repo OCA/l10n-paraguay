@@ -1,0 +1,2 @@
+# signxml 4 needs a cryptography that breaks the pyOpenSSL pinned by Odoo
+signxml<4

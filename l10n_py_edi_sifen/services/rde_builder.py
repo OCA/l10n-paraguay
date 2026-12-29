@@ -9,9 +9,13 @@ generados desde el XSD oficial del SET, con nombres de campo en originalCase
 """
 
 import logging
+import re
 from datetime import datetime
 from decimal import Decimal
+from functools import cache
+from importlib.resources import files
 
+from lxml import etree
 from pysifen.de.bindings.de_v150.de_types_v150 import (
     TcCondNeg,
     TdCondTiCam,
@@ -26,6 +30,7 @@ from pysifen.de.bindings.de_v150.de_types_v150 import (
     TdDesTiPagValue,
     TdDesTipDocAso,
     TdDesTipEmi,
+    TdDesTiTran,
     TdDesTtrans,
     TiModTrans,
     TiRespEmiNr,
@@ -34,8 +39,8 @@ from pysifen.de.bindings.de_v150.de_types_v150 import (
     TiTiPago,
     TiTtrans,
 )
+from pysifen.de.bindings.de_v150.de_v150 import RDe as PysifenRDe
 from pysifen.de.bindings.de_v150.de_v150 import (
-    RDe,
     TDe,
     TgActEco,
     TgCamAe,
@@ -72,7 +77,18 @@ from pysifen.de.bindings.de_v150.xmldsig_core_schema import (
     SignedInfo,
 )
 
+from .units import DEFAULT_UNIT_CODE, UNIT_DESCRIPTIONS
+
 _logger = logging.getLogger(__name__)
+
+
+class RDe(PysifenRDe):
+    """The pysifen root binding has no namespace, so it renders ``xmlns=""``."""
+
+    class Meta:
+        name = "rDE"
+        namespace = "http://ekuatia.set.gov.py/sifen/xsd"
+
 
 # === Lookup tables for SIFEN description enums ===
 
@@ -144,26 +160,43 @@ _MOD_TRANS_DESC = {
     4: TdDesModTrans.MULTIMODAL,
 }
 
+# Optional in the schema, but SIFEN rejects a code without its description
+_TIP_TRA_DESC = dict(enumerate(TdDesTiTran, 1))
+
 _TIP_TRANS_DESC = {
     1: TdDesTtrans.PROPIO,
     2: TdDesTtrans.TERCERO,
 }
 
 
+def _round_amount(amount):
+    """Round to the 8 decimals that tMontoBase allows."""
+    return round(Decimal(amount), 8)
+
+
 def _get_currency_enum(currency_name):
     return _CURRENCY_MAP.get(currency_name, CMondT.PYG)
 
 
+@cache
+def _get_schema_names(schema):
+    """Names of the codes in a SIFEN table: it rejects any other description."""
+    path = files("pysifen.de").joinpath("schemas", "v150", schema)
+    names = {}
+    for code in etree.fromstring(path.read_bytes()).iter("{*}enumeration"):
+        name = code.findtext(".//{*}CodeName") or code.findtext(".//{*}documentation")
+        names[code.get("value")] = (name or "").strip()
+    return names
+
+
 def _get_currency_desc(currency_name):
-    _CURRENCY_DESC = {
-        "PYG": "Guarani",
-        "USD": "Dólar americano",
-        "BRL": "Real",
-        "EUR": "Euro",
-        "ARS": "Peso argentino",
-        "UYU": "Peso uruguayo",
-    }
-    return _CURRENCY_DESC.get(currency_name, currency_name)
+    # 20 characters is the longest description that the schema allows
+    names = _get_schema_names("Monedas_v150.xsd")
+    return names.get(currency_name, currency_name)[:20].strip()
+
+
+def _get_country_desc(country_code, default):
+    return _get_schema_names("Paises_v100.xsd").get(country_code) or default
 
 
 class RDeBuilder:
@@ -253,8 +286,9 @@ class RDeBuilder:
         )
 
         tip_tra = self.data.get("tipoTransaccion")
-        if tip_tra:
+        if tip_tra and self.data.get("tipoDocumento", 1) in (1, 4):
             ope_com.iTipTra = tip_tra
+            ope_com.dDesTipTra = _TIP_TRA_DESC[int(tip_tra)]
 
         if currency_name != "PYG":
             ope_com.dCondTiCam = TdCondTiCam(cond_ti_cam)
@@ -264,6 +298,9 @@ class RDeBuilder:
         return ope_com
 
     def _build_gEmis(self):
+        # Optional, and SIFEN rejects a district without its name (1256)
+        district_name = self.company.get("distritoDescripcion")
+        district = self.company.get("distrito") if district_name else None
         return TgEmis(
             dRucEm=self.company.get("ruc", ""),
             dDVEmi=self.company.get("dv", ""),
@@ -274,9 +311,8 @@ class RDeBuilder:
             dNumCas=int(self.company.get("numeroCasa", 0)),
             cDepEmi=self.company.get("departamento", 1),
             dDesDepEmi=self.company.get("departamentoDescripcion", ""),
-            cDisEmi=(
-                int(self.company["distrito"]) if self.company.get("distrito") else None
-            ),
+            cDisEmi=int(district) if district else None,
+            dDesDisEmi=district_name if district else None,
             cCiuEmi=int(self.company.get("ciudad", 1) or 1),
             dDesCiuEmi=self.company.get("ciudadDescripcion", ""),
             dTelEmi=self.company.get("telefono", ""),
@@ -295,32 +331,58 @@ class RDeBuilder:
             iNatRec=cliente.get("naturalezaReceptor", "1"),
             iTiOpe=cliente.get("tipoOperacion", "1"),
             cPaisRec=cliente.get("pais", "PRY"),
-            dDesPaisRe=cliente.get("paisDescripcion", "Paraguay"),
+            dDesPaisRe=_get_country_desc(
+                cliente.get("pais", "PRY"), cliente.get("paisDescripcion", "Paraguay")
+            ),
             dNomRec=cliente.get("razonSocial", ""),
             dNomFanRec=cliente.get("nombreFantasia", ""),
-            dDirRec=cliente.get("direccion", ""),
         )
-        if cliente.get("ruc"):
-            rec.dRucRec = cliente["ruc"]
-        if cliente.get("dvReceptor"):
-            rec.dDVRec = cliente["dvReceptor"]
-        if cliente.get("tipoContribuyente"):
-            rec.iTiContRec = cliente["tipoContribuyente"]
-        if cliente.get("departamento"):
-            rec.cDepRec = cliente["departamento"]
-        if cliente.get("ciudad"):
-            rec.cCiuRec = cliente["ciudad"]
+        self._set_receiver_address(rec, cliente)
+        self._set_receiver_identity(rec, cliente)
         if cliente.get("email"):
             rec.dEmailRec = cliente["email"]
         if cliente.get("telefono"):
             rec.dTelRec = cliente["telefono"]
         if cliente.get("celular"):
             rec.dCelRec = cliente["celular"]
-        if cliente.get("documentoTipo"):
-            rec.iTipIDRec = str(cliente["documentoTipo"])
-        if cliente.get("documentoNumero"):
-            rec.dNumIDRec = cliente["documentoNumero"]
         return rec
+
+    def _set_receiver_identity(self, rec, cliente):
+        """RUC for taxpayers, document for the others, also foreign ones (1335)."""
+        if str(cliente.get("tipoOperacion")) == "4":
+            rec.iNatRec = "2"
+        if str(rec.iNatRec) == "1":
+            rec.dRucRec = cliente.get("ruc") or None
+            rec.dDVRec = cliente.get("dvReceptor") or None
+            rec.iTiContRec = cliente.get("tipoContribuyente") or None
+        else:
+            if cliente.get("documentoTipo"):
+                rec.iTipIDRec = str(cliente["documentoTipo"])
+            rec.dNumIDRec = cliente.get("documentoNumero") or None
+
+    def _set_receiver_address(self, rec, cliente):
+        """An address needs its number (1330), department (1324) and city (1327).
+
+        It is optional, so an incomplete one is left out, except for the documents
+        that must have it (1318): foreign customers and remission notes.
+        """
+        address = cliente.get("direccion")
+        is_foreign = str(cliente.get("tipoOperacion")) == "4"
+        is_complete = (
+            address not in (None, "", "N/A")
+            and cliente.get("departamento")
+            and cliente.get("ciudad")
+        )
+        if not (is_foreign or is_complete or self.data.get("tipoDocumento") == 7):
+            return
+        number = re.search(r"\d{1,6}", str(cliente.get("numeroCasa") or ""))
+        rec.dDirRec = address or "N/A"
+        rec.dNumCasRec = int(number.group()) if number else 0
+        if is_complete and not is_foreign:
+            rec.cDepRec = cliente["departamento"]
+            rec.dDesDepRec = cliente.get("departamentoDescripcion") or None
+            rec.cCiuRec = cliente["ciudad"]
+            rec.dDesCiuRec = cliente.get("ciudadDescripcion") or None
 
     def _build_gDtipDE(self):
         dtip = TgDtipDe()
@@ -362,6 +424,14 @@ class RDeBuilder:
                 iRespEmiNR=TiRespEmiNr.VALUE_1,
             )
 
+        # SIFEN rejects gCamCond on any other document type (1501)
+        if doc_type in (1, 4):
+            dtip.gCamCond = self._build_gCamCond()
+
+        dtip.gCamItem = self._build_gCamItems()
+        return dtip
+
+    def _build_gCamCond(self):
         cond = self.data.get("condicion", {})
         cond_ope = cond.get("tipo", 1)
         cam_cond = TgCamCond(
@@ -372,10 +442,7 @@ class RDeBuilder:
             cam_cond.gPaConEIni = self._build_gPaConEIni(cond)
         elif cond_ope == 2:
             cam_cond.gPagCred = self._build_gPagCred(cond)
-        dtip.gCamCond = cam_cond
-
-        dtip.gCamItem = self._build_gCamItems()
-        return dtip
+        return cam_cond
 
     def _build_gPaConEIni(self, cond):
         entregas = cond.get("entregas", [])
@@ -404,8 +471,10 @@ class RDeBuilder:
             iCondCred=TgPagCredICondCred(tipo_cred),
             dDCondCred=(TdDcondCred.PLAZO if tipo_cred == 1 else TdDcondCred.CUOTA),
         )
-        if credito.get("plazo"):
-            pag_cred.dPlazoCre = credito["plazo"]
+        # dPlazoCre only for a term; dCuotas and gCuotas only for instalments
+        if tipo_cred == 1:
+            pag_cred.dPlazoCre = credito.get("plazo")
+            return pag_cred
         if credito.get("cuotas"):
             pag_cred.dCuotas = credito["cuotas"]
         cuotas_list = []
@@ -474,7 +543,13 @@ class RDeBuilder:
             liquidacion_iva = Decimal(str(item_data.get("liquidacionIva", 0)))
             precio = Decimal(str(item_data.get("precioUnitario", 0)))
             cantidad = Decimal(str(item_data.get("cantidad", 1)))
-            total_item = precio * cantidad
+            descuento = Decimal(str(item_data.get("descuento", 0)))
+            total_bruto = _round_amount(precio * cantidad)
+            total_item = item_data.get("totalItem")
+            if total_item is None:
+                total_item = _round_amount((precio - descuento) * cantidad)
+            total_item = Decimal(str(total_item))
+            unidad = item_data.get("unidadMedida") or DEFAULT_UNIT_CODE
             # NT N° 13 al MT v150 (E737, validación 283 / código 1921):
             # dBasExe = 0 si E731 = 1, 2 o 3; solo el Gravado Parcial (4)
             # lleva base exenta, por la fórmula oficial. Exento/exonerado
@@ -490,14 +565,19 @@ class RDeBuilder:
             item = TgCamItem(
                 dCodInt=item_data.get("codigo", ""),
                 dDesProSer=item_data.get("descripcion", ""),
-                cUniMed=item_data.get("unidadMedida", 77),
-                dDesUniMed="UNI",
+                cUniMed=unidad,
+                dDesUniMed=UNIT_DESCRIPTIONS.get(unidad, ""),
                 dCantProSer=cantidad,
                 gValorItem=TgValorItem(
                     dPUniProSer=precio,
-                    dTotBruOpeItem=total_item,
+                    dTotBruOpeItem=total_bruto,
                     gValorRestaItem=TgValorRestaItem(
-                        dDescItem=Decimal("0"),
+                        dDescItem=descuento,
+                        dPorcDesIt=(
+                            _round_amount(descuento * 100 / precio)
+                            if descuento
+                            else None
+                        ),
                         dTotOpeItem=total_item,
                     ),
                 ),
@@ -516,30 +596,59 @@ class RDeBuilder:
             items.append(item)
         return items
 
+    def _sum_vat(self, key):
+        """Total of the items at 5% and at 10%."""
+        return tuple(
+            sum(
+                (
+                    Decimal(str(item.get(key, 0)))
+                    for item in self.data.get("items", [])
+                    if item.get("iva", 10) == rate
+                ),
+                Decimal("0"),
+            )
+            for rate in (5, 10)
+        )
+
     def _build_gTotSub(self):
         totales = self.data.get("totales", {})
-        return TgTotSub(
+        total_descuento = _round_amount(
+            sum(
+                Decimal(str(item.get("descuento", 0)))
+                * Decimal(str(item.get("cantidad", 1)))
+                for item in self.data.get("items", [])
+            )
+        )
+        # Added up from the items: rounding each rate can exceed the difference
+        # of 0.50 that SIFEN allows (2377)
+        iva_5, iva_10 = self._sum_vat("liquidacionIva")
+        base_5, base_10 = self._sum_vat("baseGravada")
+        tot_sub = TgTotSub(
             dSubExe=Decimal(str(totales.get("totalExento", 0))),
             dSubExo=Decimal(str(totales.get("totalExonerado", 0))),
             dSub5=Decimal(str(totales.get("totalGravado5", 0))),
             dSub10=Decimal(str(totales.get("totalGravado10", 0))),
             dTotOpe=Decimal(str(totales.get("totalOperacion", 0))),
-            dTotDesc=Decimal("0"),
+            dTotDesc=total_descuento,
             dTotDescGlotem=Decimal("0"),
             dTotAntItem=Decimal("0"),
             dTotAnt=Decimal("0"),
             dPorcDescTotal=Decimal("0"),
-            dDescTotal=Decimal("0"),
+            dDescTotal=total_descuento,
             dAnticipo=Decimal("0"),
             dRedon=Decimal("0"),
-            dTotGralOpe=Decimal(str(totales.get("totalPYG", 0))),
-            dIVA5=Decimal(str(totales.get("liquidacionIva5", 0))),
-            dIVA10=Decimal(str(totales.get("liquidacionIva10", 0))),
-            dTotIVA=Decimal(str(totales.get("totalIva", 0))),
-            dBaseGrav5=Decimal(str(totales.get("baseGravada5", 0))),
-            dBaseGrav10=Decimal(str(totales.get("baseGravada10", 0))),
-            dTBasGraIVA=Decimal(str(totales.get("totalBaseGravada", 0))),
+            dTotGralOpe=Decimal(str(totales.get("totalOperacion", 0))),
+            dIVA5=iva_5,
+            dIVA10=iva_10,
+            dTotIVA=iva_5 + iva_10,
+            dBaseGrav5=base_5,
+            dBaseGrav10=base_10,
+            dTBasGraIVA=base_5 + base_10,
         )
+        # F023 must not be sent in guaranies
+        if self.data.get("moneda", "PYG") != "PYG" and totales.get("totalPYG"):
+            tot_sub.dTotalGs = Decimal(str(totales["totalPYG"]))
+        return tot_sub
 
     def _build_gCamDEAsoc(self, docs):
         result = []
@@ -552,7 +661,7 @@ class RDeBuilder:
                 ),
             )
             if doc.get("cdc"):
-                cam_asoc.d_cdcderef = doc["cdc"]
+                cam_asoc.dCdCDERef = doc["cdc"]
             if doc.get("timbrado"):
                 cam_asoc.dNumTim = doc["timbrado"]
             result.append(cam_asoc)

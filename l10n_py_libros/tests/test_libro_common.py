@@ -2,6 +2,8 @@ from datetime import date, timedelta
 
 from odoo.tests.common import TransactionCase
 
+from odoo.addons.l10n_py_account.tests.common import create_py_company
+
 
 class LibroCommonCase(TransactionCase):
     """Base fixture shared by the l10n_py_libros test suite."""
@@ -16,21 +18,8 @@ class LibroCommonCase(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.company = cls.env.ref("base.main_company")
+        cls.company = create_py_company(cls, l10n_py_ruc="80009401")
         cls.country_py = cls.env.ref("base.py")
-        cls.company.write(
-            {
-                "country_id": cls.country_py.id,
-                "account_fiscal_country_id": cls.country_py.id,
-                "l10n_py_ruc": "80009401",
-            }
-        )
-        # Self-sufficient fixture: a clean DB (e.g. OCA CI) has the generic
-        # chart, which lacks the tax groups/accounts these tests rely on.
-        if cls.company.chart_template != "py":
-            cls.env["account.chart.template"].try_loading(
-                "py", cls.company, install_demo=False
-            )
 
         cls.doc_type_factura = cls.env.ref("l10n_py_account.dc_py_f")
         cls.doc_type_autofactura = cls.env.ref("l10n_py_account.dc_py_af")
