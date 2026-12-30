@@ -294,10 +294,8 @@ class TestResPartner(TransactionCase):
     def test_check_vat_py_rejects_wrong_dv(self):
         """El hook de base_vat rechaza un RUC con DV incorrecto
 
-        Se llama directamente al hook porque ``create``/``write`` reescriben el
-        DV informado antes de que corra la restricción (ver
-        ``_format_vat_py``), así que por esa vía nunca llega un DV inválido.
-        Ese reformateo silencioso se trata en un PR aparte.
+        Se llama directamente al hook: ``create``/``write`` rechazan un DV
+        incorrecto antes de que corra la restricción (ver ``_format_vat_py``).
         """
         partner = self.Partner.create(
             {

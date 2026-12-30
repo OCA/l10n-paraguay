@@ -1,6 +1,7 @@
 # l10n_py_base/models/res_partner.py
 
 from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 
 from ..validators.ruc_validator import RUCValidator
 
@@ -146,9 +147,7 @@ class ResPartner(models.Model):
         ruc_type = self.env.ref("l10n_py_base.it_ruc", raise_if_not_found=False)
         for partner in self:
             if partner.l10n_py_ruc:
-                ruc_num = partner.l10n_py_ruc.strip()
-                dv = str(RUCValidator._calculate_check_digit(ruc_num))
-                partner.vat = f"{ruc_num}-{dv}"
+                partner.vat = self._get_vat_from_ruc(partner.l10n_py_ruc)
                 if ruc_type:
                     partner.l10n_latam_identification_type_id = ruc_type
 
@@ -160,9 +159,7 @@ class ResPartner(models.Model):
         for vals in vals_list:
             # Backward compat: convert l10n_py_ruc to vat + identification type
             if vals.get("l10n_py_ruc") and not vals.get("vat"):
-                ruc_num = vals.pop("l10n_py_ruc").strip()
-                dv = str(RUCValidator._calculate_check_digit(ruc_num))
-                vals["vat"] = f"{ruc_num}-{dv}"
+                vals["vat"] = self._get_vat_from_ruc(vals.pop("l10n_py_ruc"))
                 if ruc_type:
                     vals.setdefault("l10n_latam_identification_type_id", ruc_type.id)
             self._format_vat_py(vals)
@@ -186,13 +183,69 @@ class ResPartner(models.Model):
                 ),
                 "country_id": values.get("country_id", record.country_id.id),
             }
-            formatted = self._format_vat_py(vat_values)
+            formatted = record._format_vat_py(vat_values)
             record_values = dict(values, vat=formatted) if formatted else values
             super(ResPartner, record).write(record_values)
         return True
 
+    @api.model
+    def _get_vat_from_ruc(self, ruc):
+        """Return the vat for a value given to ``l10n_py_ruc``.
+
+        A value with a hyphen already carries its check digit and is kept as it
+        is, to be verified like any other vat.
+        """
+        ruc = ruc.strip()
+        if "-" in ruc:
+            return ruc
+        return f"{ruc}-{RUCValidator._calculate_check_digit(ruc)}"
+
+    @api.model
+    def _get_wrong_ruc_check_digit(self, vat):
+        """Compare the check digit typed after the hyphen with the expected one.
+
+        Returns:
+            tuple: (base, expected check digit) if they differ, otherwise None.
+        """
+        base, _hyphen, typed_dv = vat.strip().partition("-")
+        if not typed_dv or not base.isdigit() or len(base) < 6:
+            return None
+        expected_dv = str(RUCValidator._calculate_check_digit(base))
+        return None if typed_dv == expected_dv else (base, expected_dv)
+
+    def _get_wrong_ruc_check_digit_message(self, vat, base, expected_dv):
+        return self.env._(
+            "The check digit of RUC %(vat)s is wrong: for %(base)s it is "
+            "%(expected_dv)s (%(base)s-%(expected_dv)s). Please check both the "
+            "number and the check digit.",
+            vat=vat.strip(),
+            base=base,
+            expected_dv=expected_dv,
+        )
+
+    def _is_new_ruc(self, vals):
+        """Tell whether vals bring a RUC that was entered now.
+
+        A number already stored as a RUC, or inherited from the commercial
+        partner, was not entered by this operation.
+        """
+        vat = vals["vat"]
+        ruc_type = self.env.ref("l10n_py_base.it_ruc")
+        if (
+            self
+            and self.vat == vat
+            and self.l10n_latam_identification_type_id == ruc_type
+        ):
+            return False
+        parent = self.browse(vals.get("parent_id")) or self.parent_id
+        return parent.commercial_partner_id.vat != vat
+
     def _format_vat_py(self, vals):
-        """Format vat for RUC type: append DV if missing or incorrect.
+        """Format vat for RUC type, appending the check digit if missing.
+
+        A wrong check digit entered by the user is refused. On values that were
+        not entered now (stored or inherited ones) it is recomputed.
+        With the ``no_vat_validation`` context key the value is kept as given.
 
         For create: modifies vals in-place.
         For write: returns formatted vat or None.
@@ -209,6 +262,14 @@ class ResPartner(models.Model):
 
         if not is_ruc:
             return None
+
+        wrong = self._get_wrong_ruc_check_digit(vals["vat"])
+        if wrong and self._is_new_ruc(vals):
+            if self.env.context.get("no_vat_validation"):
+                return None
+            raise ValidationError(
+                self._get_wrong_ruc_check_digit_message(vals["vat"], *wrong)
+            )
 
         vat = vals["vat"].strip()
         if "-" in vat:
@@ -246,11 +307,21 @@ class ResPartner(models.Model):
                 if self.vat:
                     self.l10n_py_doc_number = self.vat
 
-    @api.onchange("vat")
+    @api.onchange("vat", "l10n_latam_identification_type_id")
     def _onchange_vat_l10n_py(self):
-        """When vat changes for RUC type, auto-format with DV."""
+        """Append the missing check digit to a RUC, or warn about a wrong one."""
         ruc_type = self.env.ref("l10n_py_base.it_ruc", raise_if_not_found=False)
         if ruc_type and self.l10n_latam_identification_type_id == ruc_type and self.vat:
+            wrong = self._get_wrong_ruc_check_digit(self.vat)
+            if wrong:
+                return {
+                    "warning": {
+                        "title": self.env._("Wrong RUC check digit"),
+                        "message": self._get_wrong_ruc_check_digit_message(
+                            self.vat, *wrong
+                        ),
+                    }
+                }
             vat = self.vat.strip()
             if "-" in vat:
                 ruc_num = vat.split("-", 1)[0]

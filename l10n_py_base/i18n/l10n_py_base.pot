@@ -1485,6 +1485,15 @@ msgid "TTE. 1° MANUEL IRALA FERNÁNDEZ"
 msgstr ""
 
 #. module: l10n_py_base
+#. odoo-python
+#: code:addons/l10n_py_base/models/res_partner.py:0
+msgid ""
+"The check digit of RUC %(vat)s is wrong: for %(base)s it is %(expected_dv)s "
+"(%(base)s-%(expected_dv)s). Please check both the number and the check "
+"digit."
+msgstr ""
+
+#. module: l10n_py_base
 #: model:ir.model.fields,field_description:l10n_py_base.field_res_partner__l10n_py_taxpayer_type
 #: model:ir.model.fields,field_description:l10n_py_base.field_res_users__l10n_py_taxpayer_type
 msgid "Tipo de Contribuyente"
@@ -1576,6 +1585,12 @@ msgstr ""
 #. module: l10n_py_base
 #: model:res.city,name:l10n_py_base.city_py_11_16
 msgid "VILLETA"
+msgstr ""
+
+#. module: l10n_py_base
+#. odoo-python
+#: code:addons/l10n_py_base/models/res_partner.py:0
+msgid "Wrong RUC check digit"
 msgstr ""
 
 #. module: l10n_py_base
