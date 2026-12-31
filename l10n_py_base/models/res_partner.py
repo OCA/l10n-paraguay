@@ -166,6 +166,14 @@ class ResPartner(models.Model):
                 if ruc_type:
                     vals.setdefault("l10n_latam_identification_type_id", ruc_type.id)
             self._format_vat_py(vals)
+            type_map = self._get_identification_doc_type_map()
+            it_id = vals.get("l10n_latam_identification_type_id")
+            if it_id in type_map:
+                vals.setdefault("l10n_py_doc_type", type_map[it_id])
+                if type_map[it_id] == "4":
+                    vals.setdefault("l10n_py_taxpayer_type", "2")
+                if vals.get("vat"):
+                    vals.setdefault("l10n_py_doc_number", vals["vat"])
         return super().create(vals_list)
 
     def write(self, values):
@@ -188,6 +196,13 @@ class ResPartner(models.Model):
             }
             formatted = self._format_vat_py(vat_values)
             record_values = dict(values, vat=formatted) if formatted else values
+            if "l10n_latam_identification_type_id" in values:
+                type_map = self._get_identification_doc_type_map()
+                it_id = record_values["l10n_latam_identification_type_id"]
+                if it_id in type_map:
+                    record_values["l10n_py_doc_type"] = type_map[it_id]
+                    if type_map[it_id] == "4":
+                        record_values.setdefault("l10n_py_taxpayer_type", "2")
             super(ResPartner, record).write(record_values)
         return True
 
@@ -357,6 +372,7 @@ class ResPartner(models.Model):
             ("l10n_py_base.it_ci", "1"),
             ("l10n_py_base.it_pasaporte", "2"),
             ("l10n_py_base.it_carnet_residencia", "3"),
+            ("l10n_py_base.it_innominado", "4"),
         ]:
             rec = self.env.ref(xml_id, raise_if_not_found=False)
             if rec:
