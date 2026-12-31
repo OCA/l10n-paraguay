@@ -61,12 +61,14 @@ class EDIConnector(models.Model):
     # por eso vive en el conector, que ya define el ambiente.
     l10n_py_csc = fields.Char(
         string="CSC",
+        groups="account.group_account_manager",
         help="Código de Seguridad del Contribuyente entregado por la SET. "
         "Distinto por ambiente (homologación vs producción).",
     )
     l10n_py_idcsc = fields.Char(
         string="ID CSC",
         default="0001",
+        groups="account.group_account_manager",
         help="Identificador del CSC (ej. 0001).",
     )
 
