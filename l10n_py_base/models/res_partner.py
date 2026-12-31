@@ -95,7 +95,13 @@ class ResPartner(models.Model):
         related="city_id.l10n_py_code",
         store=True,
         readonly=True,
-        help="Código de la ciudad según SET",
+        help="Código de la ciudad según el Código de Referencia Geográfica",
+    )
+    l10n_py_district_code = fields.Integer(
+        string="Código Distrito",
+        related="city_id.l10n_py_district_code",
+        store=True,
+        readonly=True,
     )
 
     # ============== CAMPOS BARRIO ==============
