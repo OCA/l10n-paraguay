@@ -1667,11 +1667,15 @@ class AccountMove(models.Model):
             except Exception:
                 _logger.warning("Error reenviando doc contingencia %s", doc.name)
 
-        # 2. Verificar estado de documentos ya enviados
+        # 2. Verificar estado de documentos que ya tienen CDC (consulta DE).
+        # Un envío por lote puede quedar en ``processing`` solo con
+        # ``l10n_py_edi_batch_id`` y sin CDC (#168). Esos no entran aquí:
+        # hay que consultarlos con ``consultar_lote`` (dProtConsLote), que
+        # queda en ese PR para no pisar el alta del loteId.
         pending_docs = self.search(
             [
                 ("l10n_py_edi_status", "in", ["sent", "processing"]),
-                ("l10n_py_edi_batch_id", "!=", False),
+                ("l10n_py_cdc", "!=", False),
             ]
         )
 
@@ -1684,10 +1688,36 @@ class AccountMove(models.Model):
                 )
                 if not connector:
                     continue
-                response = connector.check_status(doc.l10n_py_edi_batch_id)
+                # check_status expects the CDC, not the lote id.
+                response = connector.check_status(doc.l10n_py_cdc)
+                result = response.get("result") or {}
+                estado = result.get("status")
                 if response.get("success"):
-                    # Actualizar estado según respuesta
-                    pass
+                    doc.write(
+                        {
+                            "l10n_py_edi_status": "accepted",
+                            "l10n_py_edi_message": "Documento aceptado exitosamente",
+                        }
+                    )
+                    try:
+                        doc._generate_kude()
+                    except Exception as e:
+                        _logger.warning("Error generando KuDE: %s", str(e))
+                elif estado:
+                    doc.write(
+                        {
+                            "l10n_py_edi_status": "rejected",
+                            "l10n_py_edi_message": (
+                                response.get("error") or f"Estado SIFEN: {estado}"
+                            ),
+                        }
+                    )
+                else:
+                    _logger.info(
+                        "EDI %s aún sin respuesta definitiva del SIFEN: %s",
+                        doc.name,
+                        response.get("error"),
+                    )
             except Exception as e:
                 _logger.error(
                     "Error verificando estado EDI para %s: %s",

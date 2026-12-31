@@ -360,19 +360,71 @@ class EDIConnector(models.Model):
         )
         return xml
 
+    @staticmethod
+    def _sifen_protocol_from_conten_de(conten):
+        """Read dProtAut from the xContenDE container of a consulta DE.
+
+        ``consultar_de`` returns ``REnviConsDeResponse``. The approval
+        protocol is not ``rProtDe`` (that field exists only on the reception
+        response); it is the ``dProtAut`` element inside ``xContenDE``.
+        """
+        if not conten:
+            return ""
+        if not isinstance(conten, str):
+            return str(getattr(conten, "dProtAut", "") or "")
+        payload = conten.strip()
+        if not payload.startswith("<"):
+            return ""
+        from lxml import etree
+
+        try:
+            root = etree.fromstring(payload.encode())
+        except etree.XMLSyntaxError:
+            try:
+                root = etree.fromstring(f"<rContDe>{payload}</rContDe>".encode())
+            except etree.XMLSyntaxError:
+                return ""
+        nodes = root.xpath("//*[local-name()='dProtAut']/text()")
+        return (nodes[0] or "").strip() if nodes else ""
+
     def _sifen_check_status(self, cdc):
-        """Check document status via SIFEN consultation."""
+        """Check document status via SIFEN consulta DE (SiConsDE).
+
+        ``consultar_de`` returns ``REnviConsDeResponse`` (``dFecProc``,
+        ``dCodRes``, ``dMsgRes``, ``xContenDE``).         ``0422`` means the CDC was
+        found; the protocol number is inside ``xContenDE``. ``0420`` means
+        the CDC is missing or was not approved: that is a definitive answer,
+        so the caller can leave ``sent`` and offer the send button again.
+        """
         self.ensure_one()
         consulta = self._sifen_get_consulta()
         try:
             result = consulta.consultar_de(cdc)
-            if hasattr(result, "rProtDe") and result.rProtDe:
-                estado = getattr(result.rProtDe, "dEstRes", "")
+            code = getattr(result, "dCodRes", None)
+            if not code:
+                return {"success": False, "error": "Sin respuesta del SIFEN"}
+            protocol = self._sifen_protocol_from_conten_de(
+                getattr(result, "xContenDE", None)
+            )
+            message = getattr(result, "dMsgRes", "") or ""
+            if code == "0422" and protocol:
                 return {
-                    "success": estado == "Aprobado",
-                    "result": {"status": estado, "cdc": cdc},
+                    "success": True,
+                    "result": {
+                        "status": "Aprobado",
+                        "cdc": cdc,
+                        "protocol": protocol,
+                        "code": code,
+                    },
                 }
-            return {"success": False, "error": "Sin respuesta del SIFEN"}
+            result_payload = {"code": code, "cdc": cdc, "protocol": protocol}
+            if code == "0420":
+                result_payload["status"] = "Rechazado"
+            return {
+                "success": False,
+                "error": message or f"SIFEN {code}",
+                "result": result_payload,
+            }
         except Exception as e:
             _logger.error("SIFEN check_status error: %s", str(e))
             return {"success": False, "error": str(e)}
