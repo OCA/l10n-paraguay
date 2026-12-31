@@ -9,8 +9,10 @@ generados desde el XSD oficial del SET, con nombres de campo en originalCase
 """
 
 import logging
+import re
 from datetime import datetime
 from decimal import Decimal
+from html import unescape
 
 from pysifen.de.bindings.de_v150.de_types_v150 import (
     TcCondNeg,
@@ -73,6 +75,16 @@ from pysifen.de.bindings.de_v150.xmldsig_core_schema import (
 )
 
 _logger = logging.getLogger(__name__)
+
+_HTML_TAG = re.compile(r"<[^>]*>", re.DOTALL)
+_D_INFO_FISC_MAX = 3000
+
+
+def _plain_d_info_fisc(value):
+    """HTML narration → one line, at most 3000 characters (tdInfoFisc)."""
+    text = unescape(_HTML_TAG.sub(" ", value or ""))
+    return " ".join(text.split())[:_D_INFO_FISC_MAX]
+
 
 # === Lookup tables for SIFEN description enums ===
 
@@ -212,11 +224,15 @@ class RDeBuilder:
 
     def _build_gOpeDE(self):
         tip_emi = self.data.get("tipoEmision", 1)
-        return TgCopeDe(
+        ope = TgCopeDe(
             iTipEmi=tip_emi,
             dDesTipEmi=_TIP_EMI_DESC.get(tip_emi, TdDesTipEmi.NORMAL),
             dCodSeg=self.data.get("codigoSeguridadAleatorio", "000000000"),
         )
+        observacion = _plain_d_info_fisc(self.data.get("observacion"))
+        if observacion:
+            ope.dInfoFisc = observacion
+        return ope
 
     def _build_gTimb(self):
         ti_de = self.data.get("tipoDocumento", 1)
@@ -485,10 +501,10 @@ class RDeBuilder:
             if iva_tipo == 4:
                 prop_iva = Decimal(str(item_data.get("ivaBase", 100)))
                 base_exenta = (
-                    Decimal("100") * total_item * (Decimal("100") - prop_iva)
-                ) / (Decimal("10000") + (Decimal(str(iva_rate)) * prop_iva))
+                    Decimal(100) * total_item * (Decimal(100) - prop_iva)
+                ) / (Decimal(10000) + (Decimal(str(iva_rate)) * prop_iva))
             else:
-                base_exenta = Decimal("0")
+                base_exenta = Decimal(0)
 
             item = TgCamItem(
                 dCodInt=item_data.get("codigo", ""),
@@ -500,7 +516,7 @@ class RDeBuilder:
                     dPUniProSer=precio,
                     dTotBruOpeItem=total_item,
                     gValorRestaItem=TgValorRestaItem(
-                        dDescItem=Decimal("0"),
+                        dDescItem=Decimal(0),
                         dTotOpeItem=total_item,
                     ),
                 ),
@@ -527,14 +543,14 @@ class RDeBuilder:
             dSub5=Decimal(str(totales.get("totalGravado5", 0))),
             dSub10=Decimal(str(totales.get("totalGravado10", 0))),
             dTotOpe=Decimal(str(totales.get("totalOperacion", 0))),
-            dTotDesc=Decimal("0"),
-            dTotDescGlotem=Decimal("0"),
-            dTotAntItem=Decimal("0"),
-            dTotAnt=Decimal("0"),
-            dPorcDescTotal=Decimal("0"),
-            dDescTotal=Decimal("0"),
-            dAnticipo=Decimal("0"),
-            dRedon=Decimal("0"),
+            dTotDesc=Decimal(0),
+            dTotDescGlotem=Decimal(0),
+            dTotAntItem=Decimal(0),
+            dTotAnt=Decimal(0),
+            dPorcDescTotal=Decimal(0),
+            dDescTotal=Decimal(0),
+            dAnticipo=Decimal(0),
+            dRedon=Decimal(0),
             dTotGralOpe=Decimal(str(totales.get("totalPYG", 0))),
             dIVA5=Decimal(str(totales.get("liquidacionIva5", 0))),
             dIVA10=Decimal(str(totales.get("liquidacionIva10", 0))),
