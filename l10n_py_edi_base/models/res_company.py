@@ -36,8 +36,8 @@ class ResCompany(models.Model):
 
     l10n_py_economic_activity_code = fields.Char(
         string="Código Actividad Económica",
-        size=8,
-        help="Código de actividad económica principal según SET",
+        size=16,
+        help="Código de actividad económica principal según SET (máximo 8)",
     )
 
     l10n_py_economic_activity = fields.Char(

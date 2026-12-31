@@ -13,6 +13,7 @@
                             <field name="l10n_py_dv" readonly="1" />
                             <field name="l10n_py_ruc_full" readonly="1" />
                             <field name="l10n_py_trade_name" />
+                            <field name="l10n_py_economic_activity_code" />
                             <field name="l10n_py_economic_activity" />
                         </group>
                         <group string="Ubicación">
