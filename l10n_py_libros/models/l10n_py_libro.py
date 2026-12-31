@@ -111,7 +111,18 @@ class L10nPyLibro(models.Model):
 
     def write(self, vals):
         if vals.get("obligacion") == "956":
-            vals = dict(vals, month=0)
+            return super().write(dict(vals, month=0))
+        if "month" in vals and "obligacion" not in vals:
+            annual = self.filtered(lambda libro: libro.obligacion == "956")
+            rest = self - annual
+            result = True
+            if rest:
+                result = super(L10nPyLibro, rest).write(vals)
+            if annual:
+                result = (
+                    super(L10nPyLibro, annual).write(dict(vals, month=0)) and result
+                )
+            return result
         return super().write(vals)
 
     @api.onchange("obligacion")
