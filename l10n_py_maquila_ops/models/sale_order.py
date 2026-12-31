@@ -66,6 +66,7 @@ class SaleOrder(models.Model):
             raise_if_not_found=False,
         )
         if fp:
+            fp._l10n_py_ensure_iva_zero_maps("sale")
             self.fiscal_position_id = fp
 
     def action_confirm(self):
