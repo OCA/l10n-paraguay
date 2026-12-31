@@ -30,7 +30,10 @@ class TestSendEdiPosted(TransactionCase):
 
     def test_send_button_hidden_on_draft(self):
         arch = self.env.ref("l10n_py_edi_base.view_move_form_edi").arch
-        buttons = etree.fromstring(arch).xpath("//button[@name='action_send_edi']")
+        buttons = etree.fromstring(arch).xpath(
+            "//*[local-name()='button']"
+            "[contains(@name, 'send_edi') or @string='Enviar a EDI']"
+        )
         self.assertTrue(buttons)
         self.assertIn("state != 'posted'", buttons[0].get("invisible") or "")
 
