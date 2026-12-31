@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="action_l10n_py_form120" model="ir.actions.act_window">
+        <field name="name">Form 120</field>
+        <field name="res_model">l10n_py.form120</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="menu_l10n_py_iva"
+        name="IVA"
+        parent="account.menu_finance"
+        sequence="25"
+        groups="account.group_account_invoice,account.group_account_readonly"
+    />
+
+    <menuitem
+        id="menu_l10n_py_form120"
+        name="Form 120"
+        parent="menu_l10n_py_iva"
+        action="action_l10n_py_form120"
+        sequence="10"
+    />
+
+    <record id="action_l10n_py_iva_withholding" model="ir.actions.act_window">
+        <field name="name">IVA withholdings</field>
+        <field name="res_model">l10n_py.iva.withholding</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="menu_l10n_py_iva_withholding"
+        name="IVA withholdings"
+        parent="menu_l10n_py_iva"
+        action="action_l10n_py_iva_withholding"
+        sequence="20"
+    />
+
+    <record id="action_l10n_py_iva_payment" model="ir.actions.act_window">
+        <field name="name">Payment guides</field>
+        <field name="res_model">l10n_py.iva.payment</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="menu_l10n_py_iva_payment"
+        name="Payment guides"
+        parent="menu_l10n_py_iva"
+        action="action_l10n_py_iva_payment"
+        sequence="30"
+    />
+</odoo>

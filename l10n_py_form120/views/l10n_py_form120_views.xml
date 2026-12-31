@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <record id="view_l10n_py_form120_list" model="ir.ui.view">
+        <field name="name">l10n_py.form120.list</field>
+        <field name="model">l10n_py.form120</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name" />
+                <field name="company_id" groups="base.group_multi_company" />
+                <field name="year" options="{'enable_formatting': False}" />
+                <field name="month" />
+                <field name="sale_tax_10" />
+                <field name="sale_tax_5" />
+                <field name="purchase_tax_10" />
+                <field name="purchase_tax_5" />
+                <field name="currency_id" column_invisible="1" />
+            </list>
+        </field>
+    </record>
+
+    <record id="view_l10n_py_form120_form" model="ir.ui.view">
+        <field name="name">l10n_py.form120.form</field>
+        <field name="model">l10n_py.form120</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button
+                        name="action_compute"
+                        type="object"
+                        string="Compute"
+                        class="oe_highlight"
+                    />
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" />
+                        </h1>
+                    </div>
+                    <div class="oe_button_box" name="button_box">
+                        <button
+                            name="action_view_withholdings"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-pencil-square-o"
+                            invisible="not withholding_count"
+                        >
+                            <field
+                                name="withholding_count"
+                                widget="statinfo"
+                                string="Withholdings"
+                            />
+                        </button>
+                        <button
+                            name="action_view_payments"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-money"
+                            invisible="not payment_count"
+                        >
+                            <field
+                                name="payment_count"
+                                widget="statinfo"
+                                string="Payment guides"
+                            />
+                        </button>
+                    </div>
+                    <div
+                        class="alert alert-info"
+                        role="alert"
+                    >These figures come from the posted invoices and IVA withholding certificates of the period. The balance in favor comes from the previous form, or from the opening balance when there is no previous form. The proportional credit, the six-month accumulation and the fine are not calculated.</div>
+                    <group>
+                        <group>
+                            <field
+                                name="company_id"
+                                groups="base.group_multi_company"
+                            />
+                            <field name="year" options="{'enable_formatting': False}" />
+                            <field name="month" />
+                        </group>
+                        <group>
+                            <field name="date_from" />
+                            <field name="date_to" />
+                            <field name="currency_id" invisible="1" />
+                            <field name="has_previous" invisible="1" />
+                        </group>
+                    </group>
+                    <group string="Sales">
+                        <group>
+                            <field name="sale_base_10" />
+                            <field name="sale_tax_10" />
+                            <field name="sale_base_5" />
+                            <field name="sale_tax_5" />
+                        </group>
+                        <group>
+                            <field name="sale_base_exento" />
+                            <field name="sale_base_exonerado" />
+                            <field name="sale_base_export" />
+                        </group>
+                    </group>
+                    <group string="Purchases (gross credit)">
+                        <group>
+                            <field name="purchase_base_10" />
+                            <field name="purchase_tax_10" />
+                        </group>
+                        <group>
+                            <field name="purchase_base_5" />
+                            <field name="purchase_tax_5" />
+                        </group>
+                    </group>
+                    <group string="Imports">
+                        <group>
+                            <field name="purchase_base_import_10" />
+                            <field name="purchase_tax_import_10" />
+                        </group>
+                        <group>
+                            <field name="purchase_base_import_5" />
+                            <field name="purchase_tax_import_5" />
+                        </group>
+                    </group>
+                    <group string="Withholdings">
+                        <field name="withholding_amount" />
+                    </group>
+                    <group string="Settlement">
+                        <group>
+                            <field name="opening_balance" invisible="has_previous" />
+                            <field name="previous_balance" />
+                            <field name="tax_to_pay" />
+                            <field name="balance_in_favor" />
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_l10n_py_form120_search" model="ir.ui.view">
+        <field name="name">l10n_py.form120.search</field>
+        <field name="model">l10n_py.form120</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" />
+                <field name="year" options="{'enable_formatting': False}" />
+                <field name="company_id" />
+                <group>
+                    <filter
+                        string="Year"
+                        name="group_year"
+                        context="{'group_by': 'year'}"
+                    />
+                </group>
+            </search>
+        </field>
+    </record>
+</odoo>
