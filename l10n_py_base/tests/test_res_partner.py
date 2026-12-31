@@ -1,3 +1,4 @@
+from odoo.exceptions import ValidationError
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 
@@ -47,20 +48,65 @@ class TestResPartner(TransactionCase):
         self.assertEqual(partner.l10n_py_ruc, "80012345")
         self.assertEqual(partner.l10n_py_ruc_dv, "0")
 
-    def test_ruc_dv_auto_calculated_on_create(self):
-        """DV se calcula automáticamente si vat no incluye DV"""
+    def test_vat_without_hyphen_requires_hyphen(self):
+        """An 8-digit VAT is not rewritten into another taxpayer's RUC."""
+        with self.assertRaises(ValidationError):
+            self.Partner.create(
+                {
+                    "name": "Test RUC ambiguous",
+                    "country_id": self.country_py.id,
+                    "l10n_latam_identification_type_id": self.it_ruc.id,
+                    "vat": "10684604",
+                }
+            )
+
+    def test_l10n_py_ruc_is_the_base(self):
+        """l10n_py_ruc is the base. 1068466 stays 1068466, DV 2, not 106846-6."""
         partner = self.Partner.create(
             {
-                "name": "Test RUC auto DV",
+                "name": "Test RUC base",
                 "country_id": self.country_py.id,
-                "l10n_latam_identification_type_id": self.it_ruc.id,
-                "vat": "80012345",
+                "l10n_py_ruc": "1068466",
             }
         )
-        # create() formats vat to include DV
-        self.assertEqual(partner.vat, "80012345-0")
-        self.assertEqual(partner.l10n_py_ruc, "80012345")
+        self.assertEqual(partner.vat, "1068466-2")
+        self.assertEqual(partner.l10n_py_ruc, "1068466")
+        self.assertEqual(partner.l10n_py_ruc_dv, "2")
+
+    def test_ruc_without_hyphen_keeps_check_digit(self):
+        """Nine digits without hyphen are base + DV, not a new base."""
+        partner = self.Partner.create(
+            {
+                "name": "Test RUC no hyphen",
+                "country_id": self.country_py.id,
+                "l10n_latam_identification_type_id": self.it_ruc.id,
+                "vat": "800280610",
+            }
+        )
+        self.assertEqual(partner.vat, "80028061-0")
+        self.assertEqual(partner.l10n_py_ruc, "80028061")
         self.assertEqual(partner.l10n_py_ruc_dv, "0")
+
+    def test_ruc_write_and_onchange_without_hyphen(self):
+        """write() and onchange must format nine digits the same way as create()."""
+        partner = self.Partner.create(
+            {
+                "name": "Test RUC write",
+                "country_id": self.country_py.id,
+                "l10n_latam_identification_type_id": self.it_ruc.id,
+                "vat": "80028061-0",
+            }
+        )
+        partner.write({"vat": "800280610"})
+        self.assertEqual(partner.vat, "80028061-0")
+        onchange = self.Partner.new(
+            {
+                "l10n_latam_identification_type_id": self.it_ruc.id,
+                "vat": "800280610",
+            }
+        )
+        onchange._onchange_vat_l10n_py()
+        self.assertEqual(onchange.vat, "80028061-0")
 
     def test_ruc_inverse_backward_compat(self):
         """Escribir l10n_py_ruc directamente sincroniza vat (backward compat)"""
@@ -114,8 +160,7 @@ class TestResPartner(TransactionCase):
                 {
                     "name": f"Test DV {ruc_num}",
                     "country_id": self.country_py.id,
-                    "l10n_latam_identification_type_id": self.it_ruc.id,
-                    "vat": ruc_num,
+                    "l10n_py_ruc": ruc_num,
                 }
             )
             self.assertEqual(
@@ -123,6 +168,8 @@ class TestResPartner(TransactionCase):
                 expected_dv,
                 f"RUC {ruc_num} debe tener DV={expected_dv}",
             )
+            self.assertEqual(partner.l10n_py_ruc, ruc_num)
+            self.assertEqual(partner.vat, f"{ruc_num}-{expected_dv}")
 
     # ============== Taxpayer type ==============
 
@@ -172,7 +219,7 @@ class TestResPartner(TransactionCase):
                 "name": "Empresa PY",
                 "country_id": self.country_py.id,
                 "l10n_latam_identification_type_id": self.it_ruc.id,
-                "vat": "80012345",
+                "vat": "80012345-0",
                 "l10n_py_taxpayer_type": "1",
             }
         )

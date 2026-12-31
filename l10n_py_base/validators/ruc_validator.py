@@ -75,30 +75,59 @@ class RUCValidator:
         return int(stdnum_ruc.calc_check_digit(number))
 
     @classmethod
-    def format_ruc(cls, ruc, include_dv=True):
-        """Format a RUC as ``NNNNNNNN-D``.
+    def _split_base_and_dv(cls, ruc):
+        """Return ``(base, check_digit)`` when the split is unambiguous.
 
-        A number that already carries a valid check digit is only reformatted.
-        Otherwise the whole number is taken as the base and the check digit is
-        computed.
+        A hyphen, or exactly 9 digits without one, means the last digit is the
+        check digit. Anything shorter without a hyphen is left unsplit: the
+        last digit is not treated as a check digit, and a new one is not
+        appended. ``l10n_py_ruc`` is a base and must use :meth:`format_base`.
+        """
+        raw = ruc or ""
+        number = stdnum_ruc.compact(raw)
+        if not number.isdigit():
+            return None, None
+        if "-" in raw or len(number) == MAX_RUC_LENGTH:
+            return number[:-1], number[-1]
+        return None, None
+
+    @classmethod
+    def vat_needs_hyphen(cls, ruc):
+        """A VAT without a hyphen is only accepted when it has 9 digits."""
+        raw = ruc or ""
+        number = stdnum_ruc.compact(raw)
+        return bool(
+            number.isdigit() and "-" not in raw and len(number) != MAX_RUC_LENGTH
+        )
+
+    @classmethod
+    def format_ruc(cls, ruc, include_dv=True):
+        """Format a VAT RUC as ``NNNNNNNN-D`` when the split is unambiguous.
 
         Args:
             ruc (str): RUC in any format.
             include_dv (bool): whether to return the check digit as well.
 
         Returns:
-            str: formatted RUC, or the original value when it is not numeric.
+            str: formatted RUC, or the original value when it must keep its
+            hyphen (or when it is not numeric).
+        """
+        base, check_digit = cls._split_base_and_dv(ruc)
+        if not base:
+            return ruc
+        return f"{base}-{check_digit}" if include_dv else base
+
+    @classmethod
+    def format_base(cls, ruc):
+        """Format ``l10n_py_ruc``: the whole value is the base.
+
+        The check digit is computed. The value is never split, even when its
+        last digit happens to be a valid check digit of the rest.
         """
         number = stdnum_ruc.compact(ruc or "")
         if not number.isdigit():
             return ruc
-
-        if stdnum_ruc.is_valid(number):
-            base, check_digit = number[:-1], number[-1]
-        else:
-            base, check_digit = number, stdnum_ruc.calc_check_digit(number)
-
-        return f"{base}-{check_digit}" if include_dv else base
+        return f"{number}-{stdnum_ruc.calc_check_digit(number)}"
 
     @classmethod
     def get_ruc_number(cls, ruc):
@@ -107,10 +136,11 @@ class RUCValidator:
         Numbers whose check digit does not match are returned unchanged, since
         no assumption can be made about which part is the base.
         """
+        base, _check_digit = cls._split_base_and_dv(ruc)
+        if base:
+            return base
         number = stdnum_ruc.compact(ruc or "")
-        if not number.isdigit():
-            return ""
-        return number[:-1] if stdnum_ruc.is_valid(number) else number
+        return number if number.isdigit() else ""
 
     @classmethod
     def get_check_digit(cls, ruc):
